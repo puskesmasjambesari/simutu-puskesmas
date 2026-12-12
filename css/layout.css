@@ -138,6 +138,20 @@
   margin-top: var(--topbar-h);
   overflow: hidden;
 }
+
+.app-body {
+  transition: grid-template-columns 0.2s ease;
+}
+.app-body.sidebar-collapsed {
+  grid-template-columns: 0 1fr;
+}
+.app-body.sidebar-collapsed .sidebar {
+  padding: 0;
+  border-right: none;
+  overflow: hidden;
+  visibility: hidden;
+}
+
 .sidebar {
   background: var(--bg-surface);
   border-right: 1px solid var(--border-subtle);
