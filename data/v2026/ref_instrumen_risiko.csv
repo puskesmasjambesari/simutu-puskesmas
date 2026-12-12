@@ -1,0 +1,4 @@
+kode_risiko,modul,kategori_bahaya,deskripsi_risiko_default,skala_prob_max,skala_dampak_max,rumus_skor,ambang_carryover,mitigasi_referensi,kode_ep
+HVA-01,HVA_MFK,"Teknologi","Gangguan pasokan listrik / kegagalan genset",3,3,"prob*(dampak_manusia+dampak_properti+dampak_bisnis)/skala_maks",35,"Pemeliharaan preventif genset berkala dan uji beban bulanan",1.4.2.a
+HRA-01,HRA_K3,"Biologi","Paparan tertusuk jarum bekas (NSI) pada tindakan invasif",5,5,"prob*dampak",12,"Penerapan safety box, larangan recapping, dan alur PPP",1.4.5.a
+MR-01,PROFI_MR,"Klinis","Kesalahan pemberian obat (LASA / High Alert) di ruang farmasi",5,5,"prob*dampak",12,"Double check resep, penandaan stiker LASA/High Alert",5.2.1.b
