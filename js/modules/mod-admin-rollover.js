@@ -7,7 +7,7 @@ const ROLE_OPTIONS = [
   { code: 'KETUA_TIM_MUTU', label: 'Ketua Tim Mutu (Penetapan, Input, Evaluasi, RTM & Laporan)' },
   { code: 'ANGGOTA_TIM_MUTU', label: 'Anggota Tim Mutu (Input Capaian, Evaluasi & RTL/TL)' },
   { code: 'KAPUS', label: 'Kepala Puskesmas (Monitoring, Keputusan RTM & Laporan)' },
-  { code: 'SUPER_ADMIN', label: 'Super Admin Sistem (Akses Penuh)' }
+  { code: 'SUPER_ADMIN', label: 'Super Admin Sistem (Akses Penuh + Reset Data Uji Coba)' }
 ];
 
 const SCOPE_OPTIONS = [
@@ -26,22 +26,27 @@ const SCOPE_OPTIONS = [
   { code: 'AUDIT', label: 'Tim Audit Internal' }
 ];
 
-let admTab = 'users'; // 'users' | 'locks' | 'rollover'
+let admTab = 'users'; // 'users' | 'locks' | 'rollover' | 'reset'
 let usersList = [];
 
 export default {
   id: 'mod-admin-rollover',
   async mount(container, ctx) {
+    const myRole = String(ctx.user?.role || '').trim().toUpperCase();
+    const isSuperAdmin = myRole === 'SUPER_ADMIN';
+    if (!isSuperAdmin && admTab === 'reset') admTab = 'users';
+
     container.innerHTML = `
       <div class="module-sticky-toolbar">
         <div>
           <h2 style="margin:0;font-size:18px;color:var(--brand-navy)">Administrasi User, Kunci Periode &amp; Rollover Tahunan</h2>
-          <small style="color:var(--text-muted)">Tahun Aktif: ${ctx.year} · Kelola User &amp; Role · Buka/Kunci Periode · Rollout Tahun Baru</small>
+          <small style="color:var(--text-muted)">Tahun Aktif: ${ctx.year} · Role Anda: <b>${escapeHtml(myRole || '-')}</b></small>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button id="adm-t-users" class="btn btn-primary btn-sm">1. Manajemen User &amp; Role</button>
           <button id="adm-t-locks" class="btn btn-outline btn-sm">2. Kunci &amp; Buka Periode</button>
           <button id="adm-t-roll" class="btn btn-outline btn-sm">3. Rollover &amp; Audit Log</button>
+          ${isSuperAdmin ? '<button id="adm-t-reset" class="btn btn-outline-danger btn-sm">4. ⚠️ Reset Data</button>' : ''}
         </div>
       </div>
       <div id="adm-stage"><div class="card">Memuat data administrasi...</div></div>
@@ -55,21 +60,28 @@ export default {
       document.getElementById('adm-t-users').className = `btn btn-sm ${admTab === 'users' ? 'btn-primary' : 'btn-outline'}`;
       document.getElementById('adm-t-locks').className = `btn btn-sm ${admTab === 'locks' ? 'btn-primary' : 'btn-outline'}`;
       document.getElementById('adm-t-roll').className = `btn btn-sm ${admTab === 'rollover' ? 'btn-primary' : 'btn-outline'}`;
+      const resetTabBtn = document.getElementById('adm-t-reset');
+      if (resetTabBtn) {
+        resetTabBtn.className = `btn btn-sm ${admTab === 'reset' ? 'btn-danger' : 'btn-outline-danger'}`;
+      }
 
       if (admTab === 'users') renderUsersTab(ctx, rerender);
       else if (admTab === 'locks') renderLocksTab(ctx, rerender);
-      else renderRolloverAuditTab(ctx, rerender);
+      else if (admTab === 'rollover') renderRolloverAuditTab(ctx);
+      else if (admTab === 'reset' && isSuperAdmin) renderResetTab(ctx);
     };
 
     document.getElementById('adm-t-users').onclick = () => { admTab = 'users'; rerender(); };
     document.getElementById('adm-t-locks').onclick = () => { admTab = 'locks'; rerender(); };
     document.getElementById('adm-t-roll').onclick = () => { admTab = 'rollover'; rerender(); };
+    const resetTabBtn = document.getElementById('adm-t-reset');
+    if (resetTabBtn) resetTabBtn.onclick = () => { admTab = 'reset'; rerender(); };
 
     rerender();
   }
 };
 
-/* ==================== TAB 1: MANAJEMEN USER CRUD & PENGATURAN ROLE ==================== */
+/* ==================== TAB 1: MANAJEMEN USER CRUD ==================== */
 function renderUsersTab(ctx, rerender) {
   const stage = document.getElementById('adm-stage');
   const myKey = ctx.user?.user_key || '';
@@ -104,7 +116,7 @@ function renderUsersTab(ctx, rerender) {
             </select>
           </div>
           <div class="form-group">
-            <label>PIN Akses <small style="font-weight:400;color:var(--text-muted)">(Wajib saat tambah baru; kosongkan saat edit jika PIN tetap)</small></label>
+            <label>PIN Akses <small style="font-weight:400;color:var(--text-muted)">(Wajib saat tambah baru; kosongkan saat edit jika tetap)</small></label>
             <input type="password" id="u-pin" name="pin" placeholder="Minimal 4 karakter / angka" />
           </div>
           <div class="form-group">
@@ -152,13 +164,12 @@ function renderUsersTab(ctx, rerender) {
     </div>
   `;
 
-  const resetForm = () => {
+  document.getElementById('u-btn-reset').onclick = () => {
     document.getElementById('u-form').reset();
     document.getElementById('u-key').value = '';
     document.getElementById('u-form-title').textContent = 'Tambah User Baru / Pengaturan Hak Akses';
     document.getElementById('u-save-btn').textContent = '💾 Simpan User Baru';
   };
-  document.getElementById('u-btn-reset').onclick = resetForm;
 
   document.getElementById('u-reload').onclick = async () => {
     const r = await apiClient.listUsers();
@@ -199,7 +210,6 @@ function renderUsersTab(ctx, rerender) {
       document.getElementById('u-nama').value = u.nama_lengkap || '';
       document.getElementById('u-nip').value = u.nip || '';
       const roleSel = document.getElementById('u-role');
-      // Jika user lama memakai kode role lama, tambahkan sementara agar tetap terbaca
       if (!Array.from(roleSel.options).some(o => o.value === u.role)) {
         roleSel.add(new Option(`${u.role} (Role Lama)`, u.role));
       }
@@ -247,7 +257,7 @@ function renderLocksTab(ctx, rerender) {
     <div class="card">
       <div class="card-header">
         <h3>Kontrol Kunci &amp; Pembukaan Kembali Periode (${ctx.year})</h3>
-        <span class="badge badge-info">Periode Terkunci Dapat Dibuka Kembali Kapan Saja oleh Ketua Mutu</span>
+        <span class="badge badge-info">Periode Terkunci Dapat Dibuka Kembali Kapan Saja</span>
       </div>
       <div class="table-wrap">
         <table class="data-table">
@@ -258,7 +268,7 @@ function renderLocksTab(ctx, rerender) {
               return `
                 <tr>
                   <td><strong>${l.periode_kode}</strong></td>
-                  <td><span class="badge ${isLocked ? 'badge-dark' : 'badge-ok'}">${isLocked ? '🔒 LOCKED (Terkunci)' : '🔓 OPEN (Terbuka)'}</span></td>
+                  <td><span class="badge ${isLocked ? 'badge-dark' : 'badge-ok'}">${isLocked ? '🔒 LOCKED' : '🔓 OPEN'}</span></td>
                   <td><small>${l.locked_by ? `${l.locked_by} · ${String(l.locked_at || '').slice(0, 16).replace('T', ' ')}` : '-'}</small></td>
                   <td><small>${escapeHtml(l.alasan_revisi || '-')}</small></td>
                   <td>
@@ -282,7 +292,7 @@ function renderLocksTab(ctx, rerender) {
       const next = btn.dataset.next;
       const alasan = prompt(
         `Masukkan alasan mengubah status ${p} menjadi ${next}:`,
-        next === 'OPEN' ? 'Dibuka kembali untuk revisi/pembaruan capaian tim mutu' : `Pengesahan final periode ${p}`
+        next === 'OPEN' ? 'Dibuka kembali untuk revisi/pembaruan capaian' : `Pengesahan final periode ${p}`
       );
       if (alasan === null) return;
       btn.disabled = true; btn.textContent = 'Memproses...';
@@ -298,53 +308,13 @@ function renderLocksTab(ctx, rerender) {
   });
 }
 
-/* ==================== TAB 3: ANNUAL ROLLOVER, RESET SUPERADMIN & AUDIT LOG ==================== */
+/* ==================== TAB 3: ANNUAL ROLLOVER & AUDIT LOG ==================== */
 function renderRolloverAuditTab(ctx) {
   const stage = document.getElementById('adm-stage');
   const nextYear = String(Number(ctx.year) + 1);
   const logs = [...snapshotCache.getTable('audit_log', ctx.year)].slice(-40).reverse();
-  const isSuperAdmin = ctx.user && ctx.user.role === 'SUPER_ADMIN';
-
-  const resetCardHtml = isSuperAdmin ? `
-    <div class="card" style="border-top:4px solid #7f1d1d;background:#fef2f2">
-      <div class="card-header">
-        <h3 style="color:#991b1b">⚠️ Reset Data Uji Coba (Eksklusif SUPER_ADMIN)</h3>
-        <span class="badge badge-danger">Hanya SUPER_ADMIN</span>
-      </div>
-      <p style="font-size:13px;color:#7f1d1d;margin-top:0">
-        Gunakan fitur ini untuk membersihkan data uji coba tahun <b>${ctx.year}</b> per triwulan atau seluruhnya agar dapat memulai pengujian aplikasi dari awal.
-        Akun User, Konfigurasi Puskesmas, dan Tahun Arsip lama <b>tidak terhapus</b>.
-      </p>
-      <form id="superadmin-reset-form" class="form-stack">
-        <div class="form-grid-2">
-          <div class="form-group">
-            <label>Pilih Cakupan Data yang Akan Direset</label>
-            <select id="reset-scope-sel" name="scope" required ${ctx.isReadOnly ? 'disabled' : ''}>
-              <option value="TW1">Reset Data Triwulan I (TW1)</option>
-              <option value="TW2">Reset Data Triwulan II (TW2)</option>
-              <option value="TW3">Reset Data Triwulan III (TW3)</option>
-              <option value="TW4">Reset Data Triwulan IV (TW4)</option>
-              <option value="ALL">🔥 Reset SELURUH Data Tahun ${ctx.year} (Uji Coba dari Nol)</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>Ketik kata <code>RESET</code> untuk konfirmasi</label>
-            <input type="text" id="reset-confirm-txt" placeholder="Ketik RESET" autocomplete="off" required ${ctx.isReadOnly ? 'disabled' : ''} />
-          </div>
-        </div>
-        <div style="display:flex;justify-content:flex-end">
-          <button type="submit" id="btn-run-reset" class="btn btn-danger btn-sm" ${ctx.isReadOnly ? 'disabled' : ''}>
-            🗑 Eksekusi Reset Data Sekarang
-          </button>
-        </div>
-      </form>
-      <div id="reset-result-box" style="margin-top:10px"></div>
-    </div>
-  ` : '';
 
   stage.innerHTML = `
-    ${resetCardHtml}
-
     <div class="card" style="border-top:4px solid #b91c1c">
       <div class="card-header"><h3>🚀 Annual Rollover ke Tahun Anggaran Baru</h3></div>
       <p style="font-size:13px;color:var(--text-muted);margin-top:0">
@@ -392,56 +362,6 @@ function renderRolloverAuditTab(ctx) {
     </div>
   `;
 
-  // Handler Reset Data Khusus SUPER_ADMIN
-  const resetForm = document.getElementById('superadmin-reset-form');
-  if (resetForm) {
-    resetForm.onsubmit = async (e) => {
-      e.preventDefault();
-      const scope = document.getElementById('reset-scope-sel').value;
-      const confirmTxt = document.getElementById('reset-confirm-txt').value.trim().toUpperCase();
-      if (confirmTxt !== 'RESET') {
-        return showToast('Ketik kata RESET dengan benar untuk konfirmasi.', 'warn');
-      }
-
-      const scopeLabel = scope === 'ALL' ? `SELURUH DATA TAHUN ${ctx.year}` : `DATA ${scope} TAHUN ${ctx.year}`;
-      if (!confirm(`KONFIRMASI AKHIR: Anda yakin akan menghapus permanen ${scopeLabel}? Tindakan ini tidak dapat dibatalkan.`)) {
-        return;
-      }
-
-      const btn = document.getElementById('btn-run-reset');
-      btn.disabled = true;
-      btn.textContent = 'Menghapus data di Google Sheets...';
-
-      const res = await apiClient.resetData({ year: ctx.year, scope });
-      btn.disabled = false;
-      btn.textContent = '🗑 Eksekusi Reset Data Sekarang';
-
-      if (!res.ok) {
-        return showToast(res.error || 'Reset data gagal.', 'err', 5000);
-      }
-
-      // Bersihkan snapshot memori & draf lokal IndexedDB agar tampilan langsung kosong bersih
-      snapshotCache.invalidate(ctx.year);
-      await snapshotCache.load(ctx.year, true);
-      if (scope === 'ALL') {
-        try { indexedDB.deleteDatabase('SIMUTU_LOCAL_DRAFTS'); } catch (_) {}
-      }
-
-      const summaryList = Object.entries(res.summary || {})
-        .map(([k, v]) => `<li><code>${k}</code>: <b>${v}</b> baris dibersihkan</li>`)
-        .join('');
-
-      document.getElementById('reset-confirm-txt').value = '';
-      document.getElementById('reset-result-box').innerHTML = `
-        <div class="alert alert-info">
-          <strong>Reset ${scopeLabel} Selesai!</strong>
-          <ul style="margin:6px 0 0;padding-left:18px;font-size:12.5px">${summaryList}</ul>
-        </div>
-      `;
-      showToast(`Reset ${scopeLabel} berhasil diselesaikan.`, 'ok', 5000);
-    };
-  }
-
   document.getElementById('rollover-form').onsubmit = async (e) => {
     e.preventDefault();
     const fd = Object.fromEntries(new FormData(e.target).entries());
@@ -463,6 +383,93 @@ function renderRolloverAuditTab(ctx) {
       </div>
     `;
     showToast(`Rollover ke ${res.to_year} berhasil!`, 'ok', 6000);
+  };
+}
+
+/* ==================== TAB 4: RESET DATA UJI COBA (KHUSUS SUPER_ADMIN) ==================== */
+function renderResetTab(ctx) {
+  const stage = document.getElementById('adm-stage');
+  const dis = ctx.isReadOnly ? 'disabled' : '';
+
+  stage.innerHTML = `
+    <div class="card" style="border-top:4px solid #7f1d1d;background:#fef2f2">
+      <div class="card-header">
+        <h3 style="color:#991b1b">⚠️ Reset Data Uji Coba Tahun ${ctx.year} (Eksklusif SUPER_ADMIN)</h3>
+        <span class="badge badge-danger">Akses SUPER_ADMIN</span>
+      </div>
+      <p style="font-size:13.5px;color:#7f1d1d;margin-top:0">
+        Pilih periode triwulan yang ingin dibersihkan atau reset <b>SELURUH data tahun ${ctx.year}</b> untuk menguji aplikasi dari awal.
+        Data akun User (<code>SYS_Users</code>), Kop Puskesmas (<code>SYS_Config</code>), dan tahun arsip lama <b>tidak terhapus</b>.
+      </p>
+
+      <form id="superadmin-reset-form" class="form-stack">
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label>Pilih Cakupan Data yang Akan Direset</label>
+            <select id="reset-scope-sel" name="scope" required ${dis}>
+              <option value="TW1">Reset Data Triwulan I (TW1)</option>
+              <option value="TW2">Reset Data Triwulan II (TW2)</option>
+              <option value="TW3">Reset Data Triwulan III (TW3)</option>
+              <option value="TW4">Reset Data Triwulan IV (TW4)</option>
+              <option value="ALL">🔥 Reset SELURUH Data Tahun ${ctx.year} (Mulai dari Nol)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Ketik kata <code>RESET</code> untuk konfirmasi</label>
+            <input type="text" id="reset-confirm-txt" placeholder="Ketik RESET" autocomplete="off" required ${dis} />
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end">
+          <button type="submit" id="btn-run-reset" class="btn btn-danger" ${dis}>
+            🗑 Eksekusi Reset Data Sekarang
+          </button>
+        </div>
+      </form>
+      <div id="reset-result-box" style="margin-top:12px"></div>
+    </div>
+  `;
+
+  document.getElementById('superadmin-reset-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const scope = document.getElementById('reset-scope-sel').value;
+    const confirmTxt = document.getElementById('reset-confirm-txt').value.trim().toUpperCase();
+    if (confirmTxt !== 'RESET') {
+      return showToast('Ketik kata RESET dengan benar untuk konfirmasi.', 'warn');
+    }
+
+    const scopeLabel = scope === 'ALL' ? `SELURUH DATA TAHUN ${ctx.year}` : `DATA ${scope} TAHUN ${ctx.year}`;
+    if (!confirm(`KONFIRMASI AKHIR: Hapus permanen ${scopeLabel}?`)) return;
+
+    const btn = document.getElementById('btn-run-reset');
+    btn.disabled = true;
+    btn.textContent = 'Menghapus data di Google Sheets...';
+
+    const res = await apiClient.resetData({ year: ctx.year, scope });
+    btn.disabled = false;
+    btn.textContent = '🗑 Eksekusi Reset Data Sekarang';
+
+    if (!res.ok) {
+      return showToast(res.error || 'Reset data gagal.', 'err', 5000);
+    }
+
+    snapshotCache.invalidate(ctx.year);
+    await snapshotCache.load(ctx.year, true);
+    if (scope === 'ALL') {
+      try { indexedDB.deleteDatabase('SIMUTU_LOCAL_DRAFTS'); } catch (_) {}
+    }
+
+    const summaryList = Object.entries(res.summary || {})
+      .map(([k, v]) => `<li><code>${k}</code>: <b>${v}</b> baris dibersihkan</li>`)
+      .join('');
+
+    document.getElementById('reset-confirm-txt').value = '';
+    document.getElementById('reset-result-box').innerHTML = `
+      <div class="alert alert-info">
+        <strong>Reset ${scopeLabel} Selesai!</strong>
+        <ul style="margin:6px 0 0;padding-left:18px;font-size:12.5px">${summaryList}</ul>
+      </div>
+    `;
+    showToast(`Reset ${scopeLabel} berhasil diselesaikan.`, 'ok', 5000);
   };
 }
 
