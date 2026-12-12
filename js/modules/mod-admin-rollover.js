@@ -1,5 +1,6 @@
 import { apiClient } from '../core/api-client.js';
 import { snapshotCache } from '../core/snapshot-cache.js';
+import { draftDB } from '../core/draft-db.js';
 import { store, showToast } from '../core/store.js';
 
 const ROLE_OPTIONS = [
@@ -147,11 +148,11 @@ function renderUsersTab(ctx, rerender) {
             ${usersList.length === 0 ? '<tr><td colspan="6" style="color:var(--text-muted)">Belum ada data user.</td></tr>' :
               usersList.map((u, i) => `
                 <tr>
-                  <td><strong>${escapeHtml(u.nama_lengkap)}</strong><br/><small style="color:var(--text-muted)">${u.user_key}</small></td>
+                  <td><strong>${escapeHtml(u.nama_lengkap)}</strong><br/><small style="color:var(--text-muted)">${escapeHtml(u.user_key)}</small></td>
                   <td><code>${escapeHtml(u.nip)}</code></td>
                   <td><span class="badge ${roleBadgeClass(u.role)}">${roleLabelShort(u.role)}</span></td>
                   <td>${escapeHtml(u.scope_klaster_tim || 'ALL')}</td>
-                  <td><span class="badge ${u.aktif === 'YA' ? 'badge-ok' : 'badge-dark'}">${u.aktif}</span></td>
+                  <td><span class="badge ${u.aktif === 'YA' ? 'badge-ok' : 'badge-dark'}">${escapeHtml(u.aktif)}</span></td>
                   <td style="display:flex;gap:4px;flex-wrap:wrap">
                     <button type="button" class="btn btn-outline btn-xs u-edit" data-i="${i}">✎ Edit / Reset PIN</button>
                     <button type="button" class="btn btn-danger btn-xs u-del" data-i="${i}" ${u.user_key === myKey ? 'disabled title="Tidak bisa menghapus akun sendiri"' : ''}>🗑 Hapus</button>
@@ -188,9 +189,11 @@ function renderUsersTab(ctx, rerender) {
     if (!fd.user_key && String(fd.pin || '').trim().length < 4) {
       return showToast('PIN minimal 4 karakter wajib diisi untuk user baru.', 'warn');
     }
-    btn.disabled = true; btn.textContent = 'Menyimpan...';
+    btn.disabled = true;
+    btn.textContent = 'Menyimpan...';
     const res = await apiClient.saveUser(fd);
-    btn.disabled = false; btn.textContent = '💾 Simpan User';
+    btn.disabled = false;
+    btn.textContent = '💾 Simpan User';
     if (!res.ok) return showToast(res.error || 'Gagal menyimpan user.', 'err');
 
     const saved = res.user;
@@ -231,10 +234,12 @@ function renderUsersTab(ctx, rerender) {
     b.onclick = async () => {
       const u = usersList[Number(b.dataset.i)];
       if (!confirm(`Hapus permanen akun "${u.nama_lengkap}" (${u.nip})?`)) return;
-      b.disabled = true; b.textContent = '...';
+      b.disabled = true;
+      b.textContent = '...';
       const res = await apiClient.deleteUser(u.user_key);
       if (!res.ok) {
-        b.disabled = false; b.textContent = '🗑 Hapus';
+        b.disabled = false;
+        b.textContent = '🗑 Hapus';
         return showToast(res.error || 'Gagal menghapus user.', 'err');
       }
       usersList = usersList.filter(x => x.user_key !== u.user_key);
@@ -269,7 +274,7 @@ function renderLocksTab(ctx, rerender) {
                 <tr>
                   <td><strong>${l.periode_kode}</strong></td>
                   <td><span class="badge ${isLocked ? 'badge-dark' : 'badge-ok'}">${isLocked ? '🔒 LOCKED' : '🔓 OPEN'}</span></td>
-                  <td><small>${l.locked_by ? `${l.locked_by} · ${String(l.locked_at || '').slice(0, 16).replace('T', ' ')}` : '-'}</small></td>
+                  <td><small>${l.locked_by ? `${escapeHtml(l.locked_by)} · ${String(l.locked_at || '').slice(0, 16).replace('T', ' ')}` : '-'}</small></td>
                   <td><small>${escapeHtml(l.alasan_revisi || '-')}</small></td>
                   <td>
                     <button type="button" class="btn btn-xs ${isLocked ? 'btn-success' : 'btn-danger'} btn-tgl-lock"
@@ -295,7 +300,8 @@ function renderLocksTab(ctx, rerender) {
         next === 'OPEN' ? 'Dibuka kembali untuk revisi/pembaruan capaian' : `Pengesahan final periode ${p}`
       );
       if (alasan === null) return;
-      btn.disabled = true; btn.textContent = 'Memproses...';
+      btn.disabled = true;
+      btn.textContent = 'Memproses...';
       const res = await apiClient.lockPeriod({ year: ctx.year, periode_kode: p, status_kunci: next, alasan_revisi: alasan });
       if (!res.ok) {
         btn.disabled = false;
@@ -368,9 +374,11 @@ function renderRolloverAuditTab(ctx) {
     if (!confirm(`Yakin menjalankan Annual Rollover dari ${fd.from_year} ke ${fd.to_year}? Tahun ${fd.from_year} akan dikunci menjadi arsip baca-saja.`)) return;
 
     const btn = document.getElementById('btn-run-rollover');
-    btn.disabled = true; btn.textContent = 'Memproses rollover (10–20 detik)...';
+    btn.disabled = true;
+    btn.textContent = 'Memproses rollover (10–20 detik)...';
     const res = await apiClient.runRollover(fd);
-    btn.disabled = false; btn.textContent = '🚀 Jalankan Annual Rollover Sekarang';
+    btn.disabled = false;
+    btn.textContent = '🚀 Jalankan Annual Rollover Sekarang';
 
     if (!res.ok) return showToast(res.error || 'Rollover gagal.', 'err', 5000);
     const s = res.summary || {};
@@ -452,26 +460,32 @@ function renderResetTab(ctx) {
       return showToast(res.error || 'Reset data gagal.', 'err', 5000);
     }
 
+    // Bersihkan memori snapshot & draf lokal IndexedDB agar tidak tersisa angka lama
     snapshotCache.invalidate(ctx.year);
     await snapshotCache.load(ctx.year, true);
-    if (scope === 'ALL') {
+    if (typeof draftDB.clearAll === 'function') {
+      await draftDB.clearAll().catch(() => {});
+    } else {
       try { indexedDB.deleteDatabase('SIMUTU_LOCAL_DRAFTS'); } catch (_) {}
     }
 
     const summaryList = Object.entries(res.summary || {})
-      .map(([k, v]) => `<li><code>${k}</code>: <b>${v}</b> baris dibersihkan</li>`)
+      .map(([k, v]) => `<li><code>${escapeHtml(k)}</code>: <b>${escapeHtml(v)}</b> baris dibersihkan</li>`)
       .join('');
+
+    const sheetLinkHtml = res.spreadsheet_url
+      ? `(<a href="${escapeHtml(res.spreadsheet_url)}" target="_blank" rel="noopener">Buka File Google Sheets Target ↗</a>)`
+      : '';
 
     document.getElementById('reset-confirm-txt').value = '';
     document.getElementById('reset-result-box').innerHTML = `
-        <div class="alert alert-info">
-          <strong>Reset ${scopeLabel} Selesai!</strong><br/>
-          File DB Target: <b>${escapeHtml(res.spreadsheet_name || '-')}</b>
-          ${res.spreadsheet_url ? `(<a href="${res.spreadsheet_url}" target="_blank">Buka File Google Sheets Target ↗</a>)` : ''}
-          <ul style="margin:6px 0 8px;padding-left:18px;font-size:12.5px">${summaryList}</ul>
-          <a href="#/dashboard" class="btn btn-primary btn-xs">→ Buka Beranda &amp; Cek KPI (Harus 0)</a>
-        </div>
-      `;
+      <div class="alert alert-info">
+        <strong>Reset ${scopeLabel} Selesai!</strong><br/>
+        File DB Target: <b>${escapeHtml(res.spreadsheet_name || '-')}</b> ${sheetLinkHtml}
+        <ul style="margin:6px 0 8px;padding-left:18px;font-size:12.5px">${summaryList}</ul>
+        <a href="#/dashboard" class="btn btn-primary btn-xs">→ Buka Beranda &amp; Cek KPI (Harus 0)</a>
+      </div>
+    `;
     showToast(`Reset ${scopeLabel} berhasil diselesaikan.`, 'ok', 5000);
   };
 }
