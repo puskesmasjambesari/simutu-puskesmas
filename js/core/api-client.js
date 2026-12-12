@@ -13,12 +13,21 @@ async function request(path, { method = 'GET', body = null, publicRoute = false 
     if (jwt) headers['Authorization'] = `Bearer ${jwt}`;
   }
 
+  let fullUrl = `${APP_CONFIG.WORKER_BASE_URL}${path}`;
+  if (method === 'GET') {
+    const sep = fullUrl.includes('?') ? '&' : '?';
+    fullUrl += `${sep}_t=${Date.now()}`;
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), APP_CONFIG.REQUEST_TIMEOUT_MS);
 
   try {
-    const res = await fetch(`${APP_CONFIG.WORKER_BASE_URL}${path}`, {
-      method, headers, signal: controller.signal,
+    const res = await fetch(fullUrl, {
+      method,
+      headers,
+      cache: 'no-store',
+      signal: controller.signal,
       body: body ? JSON.stringify(body) : null
     });
     const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
@@ -29,22 +38,29 @@ async function request(path, { method = 'GET', body = null, publicRoute = false 
       window.location.reload();
       return { ok: false, error: 'Unauthorized' };
     }
-    if (method === 'POST' && res.ok && data.ok) lastWriteAt = Date.now();
+
+    if (method === 'POST' && res.ok && data.ok) {
+      lastWriteAt = Date.now();
+    }
     store.set({ syncStatus: res.ok ? 'online' : 'error' });
     return data;
   } catch (err) {
     store.set({ syncStatus: 'error' });
-    return { ok: false, error: err.name === 'AbortError' ? 'Permintaan timeout.' : 'Gagal terhubung ke server.' };
+    return {
+      ok: false,
+      error: err.name === 'AbortError' ? 'Permintaan timeout.' : 'Gagal terhubung ke server.'
+    };
   } finally {
     clearTimeout(timer);
   }
 }
 
 export const apiClient = {
+  // Autentikasi & Registry
   login: (nip, pin) => request('/api/auth/login', { method: 'POST', body: { nip, pin }, publicRoute: true }),
   getRegistry: (fresh = false) => request(`/api/registry${needFresh(fresh) ? '?fresh=1' : ''}`),
 
-  // Single Snapshot (cepat!) & Batch Write
+  // Single Snapshot & Modul CRUD / Batch
   getSnapshot: (year = store.get('activeYear'), fresh = false) =>
     request(`/api/snapshot?year=${encodeURIComponent(year)}${needFresh(fresh) ? '&fresh=1' : ''}`),
   getModul: (modul, year = store.get('activeYear'), period = 'all', fresh = false) =>
@@ -57,7 +73,7 @@ export const apiClient = {
   // Siklus Hidup Indikator (Edit / Selesai / Ganti)
   updateIndicatorLifecycle: (payload) => request('/api/indicator/lifecycle', { method: 'POST', body: payload }),
 
-  // Gerbang Ketua Mutu
+  // Gerbang Validasi & Verifikasi Ketua Mutu
   validateIndicator: (payload) => request('/api/gate/validate-indicator', { method: 'POST', body: payload }),
   verifyEntry: (payload) => request('/api/gate/verify-entry', { method: 'POST', body: payload }),
 
@@ -66,7 +82,7 @@ export const apiClient = {
   saveUser: (payload) => request('/api/admin/users/save', { method: 'POST', body: payload }),
   deleteUser: (user_key) => request('/api/admin/users/delete', { method: 'POST', body: { user_key } }),
 
-  // Report Studio, Upload Drive, AI Universal, Period Lock (Kunci/Buka) & Rollover
+  // Report Studio, Upload Drive, AI Universal, Period Lock, Rollover & Reset Super Admin
   getReportBundle: (period, year = store.get('activeYear'), fresh = false) =>
     request(`/api/report-bundle?year=${encodeURIComponent(year)}&period=${encodeURIComponent(period)}${needFresh(fresh) ? '&fresh=1' : ''}`),
   uploadEvidence: (payload) => request('/api/upload-evidence', { method: 'POST', body: payload }),
