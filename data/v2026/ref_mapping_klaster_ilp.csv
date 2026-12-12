@@ -1,0 +1,6 @@
+kode_klaster,nama_klaster,ruang_lingkup_layanan,peran_pj_default
+K1,"Klaster 1: Manajemen","Manajemen Inti, Ketatausahaan, SDM, Sarpras/MFK, Mutu & K3",PJ_KLASTER_1
+K2,"Klaster 2: Ibu dan Anak","Pelayanan Ibu Hamil/Bersalin/Nifas, Balita, Anak Prasekolah & Remaja",PJ_KLASTER_2
+K3,"Klaster 3: Usia Dewasa dan Lansia","Skrining PTM, Pelayanan Dewasa, Kesehatan Jiwa & Lansia",PJ_KLASTER_3
+K4,"Klaster 4: Penanggulangan Penyakit Menular","Surveilans, P2P (TB, HIV, DBD), Kesehatan Lingkungan",PJ_KLASTER_4
+K5,"Lintas Klaster","UGD, Rawat Inap, Farmasi, Laboratorium, Gigi & Mulut",PJ_LINTAS_KLASTER
