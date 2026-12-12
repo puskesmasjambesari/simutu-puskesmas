@@ -4,6 +4,8 @@ import { authGuard } from './core/auth-guard.js';
 import { store, showToast } from './core/store.js';
 import { loadAllReferenceCSVs } from './core/csv-loader.js';
 import { renderSidebarNav, navigateCurrentHash } from './core/router.js';
+import { snapshotCache } from './core/snapshot-cache.js';
+import { initGlobalNarrativeModal } from './components/narrative-modal.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   bindAuthEvents();
