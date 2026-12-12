@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
   bindAuthEvents();
   bindShellEvents();
   bindSyncIndicator();
+  initGlobalNarrativeModal();
 
   const existingUser = authGuard.restoreSession();
   if (existingUser) {
@@ -118,6 +119,7 @@ async function bootAppShell(user) {
     populateTopbarSelectors(years);
     updateReadOnlyUI();
     await loadAllReferenceCSVs(activeRec?.csv_version || APP_CONFIG.DEFAULT_CSV_VERSION);
+    await snapshotCache.load(store.get('activeYear'));
   } else {
     showToast(reg.error || 'Gagal memuat registry tahun.', 'err');
     populateTopbarSelectors([]);
@@ -161,113 +163,4 @@ export function closeModal() {
   const root = document.getElementById('modal-root');
   root.classList.add('hidden');
   root.innerHTML = '';
-}
-
-export function openAnonymousIkpModal() {
-  openModal(`
-    <div class="card-header">
-      <h3>🔒 Pelaporan Insiden Keselamatan Pasien (Anonim)</h3>
-      <button type="button" class="btn btn-outline btn-xs" id="m-close">Tutup</button>
-    </div>
-    <div class="alert alert-info" style="margin-bottom:12px">
-      Laporan dikirim langsung ke database privat Tim KP tanpa mencatat identitas pelapor maupun nama pasien.
-    </div>
-    <form id="anon-ikp-form" class="form-stack">
-      <div class="form-grid-2">
-        <div class="form-group">
-          <label>Tanggal Kejadian</label>
-          <input type="date" name="tanggal_kejadian" required value="${new Date().toISOString().slice(0, 10)}" />
-        </div>
-        <div class="form-group">
-          <label>Jenis Insiden</label>
-          <select name="jenis_insiden" required>
-            <option value="KNC">KNC (Kejadian Nyaris Cedera)</option>
-            <option value="KTC">KTC (Kejadian Tidak Cedera)</option>
-            <option value="KPCS">KPCS (Kondisi Potensial Cedera)</option>
-            <option value="KTD">KTD (Kejadian Tidak Diharapkan)</option>
-            <option value="SENTINEL">SENTINEL</option>
-          </select>
-        </div>
-      </div>
-      <div class="form-group">
-        <label>Unit / Ruang Kejadian</label>
-        <input type="text" name="unit_lokasi" required placeholder="Contoh: Ruang Farmasi / UGD / Klaster 2" />
-      </div>
-      <div class="form-group">
-        <label>Kronologi Singkat (Tanpa Nama Pasien/Staf)</label>
-        <textarea name="kronologi" rows="3" required placeholder="Jelaskan urutan kejadian secara objektif..."></textarea>
-      </div>
-      <div class="form-group">
-        <label>Tindakan Segera yang Sudah Dilakukan</label>
-        <textarea name="tindakan_segera" rows="2" required placeholder="Contoh: Obat ditahan sebelum diserahkan ke pasien..."></textarea>
-      </div>
-      <button type="submit" class="btn btn-danger">Kirim Laporan Rahasia</button>
-    </form>
-  `);
-  document.getElementById('m-close').onclick = closeModal;
-  document.getElementById('anon-ikp-form').onsubmit = async (e) => {
-    e.preventDefault();
-    const fd = Object.fromEntries(new FormData(e.target).entries());
-    fd.year = String(new Date().getFullYear());
-    const res = await apiClient.submitAnonymousIkp(fd);
-    if (res.ok) {
-      showToast(`Laporan IKP diterima (${res.id_ikp}). Terima kasih.`, 'ok', 5000);
-      closeModal();
-    } else {
-      showToast(res.error || 'Gagal mengirim laporan IKP.', 'err');
-    }
-  };
-}
-
-export function openAnonymousBudayaModal() {
-  const dims = [
-    'Kerja sama dalam unit', 'Harapan & tindakan atasan', 'Pembelajaran organisasi',
-    'Dukungan manajemen KP', 'Persepsi keseluruhan KP', 'Umpan balik komunikasi kesalahan',
-    'Keterbukaan komunikasi', 'Frekuensi pelaporan insiden', 'Kerja sama antar-unit/klaster',
-    'Kecukupan staf', 'Serah terima & transisi', 'Respons non-punitif terhadap kesalahan'
-  ];
-  openModal(`
-    <div class="card-header">
-      <h3>📋 Survei Budaya Keselamatan Pasien (Anonim)</h3>
-      <button type="button" class="btn btn-outline btn-xs" id="m-close">Tutup</button>
-    </div>
-    <form id="anon-budaya-form" class="form-stack">
-      <div class="form-group">
-        <label>Kelompok Profesi</label>
-        <select name="kelompok_profesi">
-          <option value="MEDIS">Dokter / Dokter Gigi</option>
-          <option value="KEPERAWATAN_KEBIDANAN">Perawat / Bidan</option>
-          <option value="NAKES_LAIN">Farmasi / Lab / Gizi / Kesling / Sanitarian</option>
-          <option value="NON_NAKES">Administrasi / Manajemen / Lainnya</option>
-        </select>
-      </div>
-      <div class="form-grid-2">
-        ${dims.map((d, i) => `
-          <div class="form-group">
-            <label>D${i + 1}. ${d} (0–100%)</label>
-            <input type="number" name="d${i + 1}" min="0" max="100" value="80" required />
-          </div>
-        `).join('')}
-      </div>
-      <div class="form-group">
-        <label>Saran Perbaikan Budaya Keselamatan (Opsional)</label>
-        <textarea name="saran_anonim" rows="2"></textarea>
-      </div>
-      <button type="submit" class="btn btn-primary">Kirim Survei Anonim</button>
-    </form>
-  `);
-  document.getElementById('m-close').onclick = closeModal;
-  document.getElementById('anon-budaya-form').onsubmit = async (e) => {
-    e.preventDefault();
-    const fd = Object.fromEntries(new FormData(e.target).entries());
-    fd.year = String(new Date().getFullYear());
-    fd.periode = 'TAHUNAN';
-    const res = await apiClient.submitAnonymousBudaya(fd);
-    if (res.ok) {
-      showToast('Respons Survei Budaya KP tersimpan secara anonim.', 'ok');
-      closeModal();
-    } else {
-      showToast(res.error || 'Gagal menyimpan survei.', 'err');
-    }
-  };
 }
