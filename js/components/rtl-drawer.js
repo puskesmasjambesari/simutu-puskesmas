@@ -1,4 +1,5 @@
 import { apiClient } from '../core/api-client.js';
+import { snapshotCache } from '../core/snapshot-cache.js';
 import { store, showToast } from '../core/store.js';
 
 export function openRtlDrawer({
@@ -39,22 +40,22 @@ export function openRtlDrawer({
       <div class="card-header">
         <div>
           <h3>${rec.id_rtl ? 'Perbarui Analisis, RTL & TL' : 'Buat Analisis & RTL Baru'}</h3>
-          <small style="color:var(--text-muted)">${rec.source_modul} · Ref: ${rec.source_ref_id || '-'} · Klaster ${rec.kode_klaster_ilp}</small>
+          <small style="color:var(--text-muted)">${rec.source_modul} · Ref: ${rec.source_ref_id \vert{}\vert{} '-'} · Klaster ${rec.kode_klaster_ilp}</small>
         </div>
         <button type="button" id="rtl-close" class="btn btn-outline btn-xs">Tutup</button>
       </div>
 
       ${rec.status_verifikasi === 'TIDAK_VALID' ? `
         <div class="alert alert-danger" style="margin-bottom:12px">
-          <strong>Masukan Ketua Tim Mutu (Revisi ke-${rec.revisi_ke || 0}):</strong><br/>
+          <strong>Masukan Ketua Mutu (Revisi ke-${rec.revisi_ke || 0}):</strong><br/>
           ${escapeHtml(rec.catatan_verifikasi_ketua || '-')}
         </div>
       ` : ''}
 
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px">
-        <span class="badge badge-info">Estafet PDCA/PDSA Berkelanjutan</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap">
+        <span class="badge badge-info">AI Mengisi Seluruh Kolom Analisis &amp; RTL</span>
         <button type="button" id="btn-rtl-ai" class="btn btn-accent btn-sm" ${isRO ? 'disabled' : ''}>
-          ✨ Bantu Susun Draf (AI Gemini)
+          ✨ Bantu Isi Semua Kolom (AI Gemini)
         </button>
       </div>
 
@@ -76,7 +77,7 @@ export function openRtlDrawer({
 
         <div class="form-group">
           <label>Ringkasan Masalah / Kesenjangan</label>
-          <textarea name="masalah_ringkas" rows="2" required ${isRO ? 'disabled' : ''}>${escapeHtml(rec.masalah_ringkas)}</textarea>
+          <textarea id="rtl-masalah" name="masalah_ringkas" rows="2" required placeholder="Klik ✨ AI atau ketik ringkasan masalah..." ${isRO ? 'disabled' : ''}>${escapeHtml(rec.masalah_ringkas)}</textarea>
         </div>
 
         <div class="form-group">
@@ -111,7 +112,7 @@ export function openRtlDrawer({
 
         <div class="form-group">
           <label>Realisasi Tindak Lanjut (TL) &amp; Evaluasi</label>
-          <textarea name="realisasi_tl" rows="2" placeholder="Diisi saat TL berjalan/selesai..." ${isRO ? 'disabled' : ''}>${escapeHtml(rec.realisasi_tl)}</textarea>
+          <textarea id="rtl-realisasi" name="realisasi_tl" rows="2" placeholder="Diisi saat TL berjalan/selesai..." ${isRO ? 'disabled' : ''}>${escapeHtml(rec.realisasi_tl)}</textarea>
         </div>
 
         <div class="form-group">
@@ -124,7 +125,7 @@ export function openRtlDrawer({
         <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px">
           <button type="button" id="rtl-cancel" class="btn btn-outline">Batal</button>
           <button type="submit" id="rtl-save" class="btn btn-primary" ${isRO ? 'disabled' : ''}>
-            Simpan &amp; Ajukan Verifikasi Ketua Mutu
+            💾 Simpan &amp; Ajukan Verifikasi Ketua Mutu
           </button>
         </div>
       </form>
@@ -137,15 +138,17 @@ export function openRtlDrawer({
   document.getElementById('rtl-close').onclick = close;
   document.getElementById('rtl-cancel').onclick = close;
 
-  // Bantuan AI Gemini via Cloudflare Worker
+  // Bantuan AI Gemini — WAJIB mengisi SEMUA kolom termasuk Ringkasan Masalah & Realisasi TL
   document.getElementById('btn-rtl-ai').onclick = async () => {
     const btn = document.getElementById('btn-rtl-ai');
     btn.disabled = true;
-    btn.textContent = 'Menyusun draf AI...';
+    btn.textContent = 'AI sedang menyusun seluruh kolom...';
 
     const standarCsv = (store.get('csvData').standar || []).filter(s =>
       !kode_ep || kode_ep.includes(s.kode_ep) || s.modul_terkait.includes(rec.source_modul)
     ).slice(0, 5);
+
+    const masalahAwal = document.getElementById('rtl-masalah').value.trim();
 
     const res = await apiClient.generateAI({
       task_type: 'rtl_draft',
@@ -153,14 +156,15 @@ export function openRtlDrawer({
         modul: rec.source_modul,
         klaster: rec.kode_klaster_ilp,
         periode: rec.periode_asal,
-        masalah: document.querySelector('#rtl-form [name="masalah_ringkas"]').value,
-        angka_terverifikasi: context_angka
+        catatan_masalah_awal: masalahAwal || `Kesenjangan mutu pada modul ${rec.source_modul} klaster ${rec.kode_klaster_ilp} periode${rec.periode_asal}`,
+        angka_terverifikasi: context_angka,
+        instruksi: 'Isi seluruh kolom secara lengkap: masalah_ringkas, akar_masalah, rencana_tl, indikator_keberhasilan, dan realisasi_tl.'
       },
       csv_regulasi: standarCsv
     });
 
     btn.disabled = false;
-    btn.textContent = '✨ Bantu Susun Draf (AI Gemini)';
+    btn.textContent = '✨ Bantu Isi Semua Kolom (AI Gemini)';
 
     if (!res.ok) {
       showToast(res.error || 'AI tidak dapat dihubungi.', 'err');
@@ -168,14 +172,18 @@ export function openRtlDrawer({
     }
 
     const d = res.data || {};
+    if (d.masalah_ringkas) document.getElementById('rtl-masalah').value = d.masalah_ringkas;
     if (d.akar_masalah) document.getElementById('rtl-akar').value = d.akar_masalah;
     if (d.rencana_tl) document.getElementById('rtl-rencana').value = d.rencana_tl;
     if (d.indikator_keberhasilan) document.getElementById('rtl-indikator').value = d.indikator_keberhasilan;
+    if (d.realisasi_tl && !document.getElementById('rtl-realisasi').value.trim()) {
+      document.getElementById('rtl-realisasi').value = d.realisasi_tl;
+    }
     document.getElementById('rtl-ai-json').value = JSON.stringify({ provider: res.provider, ...d });
-    showToast(`Draf analisis disusun oleh ${res.provider}. Silakan tinjau sebelum disimpan.`, 'ok');
+    showToast(`Seluruh kolom analisis & RTL diisi oleh AI (${res.provider}).`, 'ok');
   };
 
-  // Simpan ke T_Analisis_RTL_TL
+  // Simpan ke T_Analisis_RTL_TL & langsung patch Snapshot Cache (instan di UI)
   document.getElementById('rtl-form').onsubmit = async (e) => {
     e.preventDefault();
     const saveBtn = document.getElementById('rtl-save');
@@ -193,13 +201,15 @@ export function openRtlDrawer({
 
     const res = await apiClient.saveModul('rtl', payloadRecord);
     saveBtn.disabled = false;
-    saveBtn.textContent = 'Simpan & Ajukan Verifikasi Ketua Mutu';
+    saveBtn.textContent = '💾 Simpan & Ajukan Verifikasi Ketua Mutu';
 
     if (!res.ok) {
       showToast(res.error || 'Gagal menyimpan RTL.', 'err');
       return;
     }
-    showToast('Analisis & RTL tersimpan (menunggu verifikasi Ketua Tim Mutu).', 'ok');
+
+    snapshotCache.patchRecord('rtl', res.record);
+    showToast('Analisis & RTL tersimpan dan langsung diperbarui.', 'ok');
     close();
     if (typeof onSaved === 'function') onSaved(res.record);
   };
