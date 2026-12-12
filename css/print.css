@@ -1,0 +1,69 @@
+/* === ATURAN CETAK PRESISI A4/F4 HIBRIDA POTRET + LANSKAP === */
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Sembunyikan seluruh antarmuka aplikasi di luar kertas laporan */
+  .topbar, .sidebar, .studio-sidebar, .studio-toolbar,
+  .report-page-orient-pill, .no-print, #toast-root, #modal-root, #drawer-root {
+    display: none !important;
+  }
+
+  html, body, .app-shell, .app-body, .module-scroll-area,
+  .studio-wrapper, .studio-body, .preview-stage, .paper-stack {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    width: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    position: static !important;
+  }
+
+  /* Reset skala zoom pratinjau menjadi 1:1 fisik saat cetak */
+  .zoom-sizer {
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+  }
+
+  .report-page {
+    transform: none !important;
+    box-shadow: none !important;
+    width: auto !important;
+    min-height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    break-after: page;
+    page-break-after: always;
+  }
+  .zoom-sizer:last-child .report-page {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  /* Named Pages: otomatis putar Potret / Lanskap sesuai atribut halaman */
+  .report-page[data-orient="portrait"]  { page: report-portrait; }
+  .report-page[data-orient="landscape"] { page: report-landscape; }
+
+  /* Integritas judul, tabel & blok tanda tangan */
+  .doc-chapter-title, .doc-sub-title {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  .doc-table { width: 100%; border-collapse: collapse; }
+  .doc-table thead { display: table-header-group; }
+  .doc-table tr, .doc-sign-grid, .doc-chart-wrap, .doc-kpi-strip {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .doc-editable {
+    border: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+  }
+}
