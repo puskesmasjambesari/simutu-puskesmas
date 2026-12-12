@@ -349,15 +349,20 @@ export function buildReportPagesHTML({ bundle, settings, narratives, computed, c
           </tbody>
         </table>
 
-        <div class="doc-sub-title">4.2 Keselamatan Pasien (7 Standar, 7 Langkah &amp; Agregat Anonim IKP/Budaya KP)</div>
+        <div class="doc-sub-title">4.2 Keselamatan Pasien (7 Standar, 7 Langkah, Rekap Budaya Mutu &amp; Rekap IKP)</div>
         <table class="doc-table">
-          <thead><tr><th>Komponen KP</th><th>Periode</th><th>Kode / Item</th><th class="ctr">Skor / Jumlah</th><th>Status / Ringkasan Anonim</th></tr></thead>
+          <thead>
+            <tr><th>Komponen &amp; Periode</th><th>Item / Skor</th><th>Hasil Evaluasi Naratif</th><th>RTL &amp; Realisasi TL</th><th class="ctr">Status TL</th></tr>
+          </thead>
           <tbody>
-            ${kp.length === 0 ? '<tr><td colspan="5">Belum ada evaluasi KP / agregat anonim IKP terpublikasi.</td></tr>' :
+            ${kp.length === 0 ? '<tr><td colspan="5">Belum ada evaluasi / rekap KP pada periode ini.</td></tr>' :
               kp.map(k => `
                 <tr>
-                  <td><b>${k.komponen}</b></td><td>${k.periode_tw}</td><td>${k.kode_item_csv}</td>
-                  <td class="ctr"><b>${k.skor_atau_jumlah}</b></td><td>${esc(k.status_implementasi)} ${esc(k.ringkasan_anonim_json || '')}</td>
+                  <td><b>${k.komponen}</b><br/><small>${k.periode_tw}</small></td>
+                  <td><b>${esc(k.judul_item || k.kode_item_csv)}</b><br/><small>Nilai/Jml: ${k.skor_atau_jumlah} (${k.status_implementasi})</small></td>
+                  <td>${esc(k.hasil_evaluasi_naratif || '-')}</td>
+                  <td><b>RTL:</b> ${esc(k.rencana_tl || '-')}<br/><b>TL:</b> ${esc(k.realisasi_tl || '-')}</td>
+                  <td class="ctr">${k.status_tl || 'OPEN'}</td>
                 </tr>
               `).join('')}
           </tbody>
