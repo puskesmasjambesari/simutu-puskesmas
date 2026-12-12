@@ -298,19 +298,58 @@ function renderLocksTab(ctx, rerender) {
   });
 }
 
-/* ==================== TAB 3: ANNUAL ROLLOVER & AUDIT LOG ==================== */
+/* ==================== TAB 3: ANNUAL ROLLOVER, RESET SUPERADMIN & AUDIT LOG ==================== */
 function renderRolloverAuditTab(ctx) {
   const stage = document.getElementById('adm-stage');
   const nextYear = String(Number(ctx.year) + 1);
   const logs = [...snapshotCache.getTable('audit_log', ctx.year)].slice(-40).reverse();
+  const isSuperAdmin = ctx.user && ctx.user.role === 'SUPER_ADMIN';
+
+  const resetCardHtml = isSuperAdmin ? `
+    <div class="card" style="border-top:4px solid #7f1d1d;background:#fef2f2">
+      <div class="card-header">
+        <h3 style="color:#991b1b">⚠️ Reset Data Uji Coba (Eksklusif SUPER_ADMIN)</h3>
+        <span class="badge badge-danger">Hanya SUPER_ADMIN</span>
+      </div>
+      <p style="font-size:13px;color:#7f1d1d;margin-top:0">
+        Gunakan fitur ini untuk membersihkan data uji coba tahun <b>${ctx.year}</b> per triwulan atau seluruhnya agar dapat memulai pengujian aplikasi dari awal.
+        Akun User, Konfigurasi Puskesmas, dan Tahun Arsip lama <b>tidak terhapus</b>.
+      </p>
+      <form id="superadmin-reset-form" class="form-stack">
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label>Pilih Cakupan Data yang Akan Direset</label>
+            <select id="reset-scope-sel" name="scope" required ${ctx.isReadOnly ? 'disabled' : ''}>
+              <option value="TW1">Reset Data Triwulan I (TW1)</option>
+              <option value="TW2">Reset Data Triwulan II (TW2)</option>
+              <option value="TW3">Reset Data Triwulan III (TW3)</option>
+              <option value="TW4">Reset Data Triwulan IV (TW4)</option>
+              <option value="ALL">🔥 Reset SELURUH Data Tahun ${ctx.year} (Uji Coba dari Nol)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Ketik kata <code>RESET</code> untuk konfirmasi</label>
+            <input type="text" id="reset-confirm-txt" placeholder="Ketik RESET" autocomplete="off" required ${ctx.isReadOnly ? 'disabled' : ''} />
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end">
+          <button type="submit" id="btn-run-reset" class="btn btn-danger btn-sm" ${ctx.isReadOnly ? 'disabled' : ''}>
+            🗑 Eksekusi Reset Data Sekarang
+          </button>
+        </div>
+      </form>
+      <div id="reset-result-box" style="margin-top:10px"></div>
+    </div>
+  ` : '';
 
   stage.innerHTML = `
+    ${resetCardHtml}
+
     <div class="card" style="border-top:4px solid #b91c1c">
       <div class="card-header"><h3>🚀 Annual Rollover ke Tahun Anggaran Baru</h3></div>
       <p style="font-size:13px;color:var(--text-muted);margin-top:0">
         Mengunci tahun <b>${ctx.year}</b> menjadi Arsip (Baca Saja), membuat Database &amp; Folder Google Drive tahun <b>${nextYear}</b>,
-        mengkloning indikator berstatus <b>AKTIF</b> (indikator SELESAI/DIGANTI tidak dibawa), serta memindahkan otomatis
-        <b>Risiko Residu tinggi</b>, <b>ICRA aktif</b>, dan <b>RTL belum tuntas</b>.
+        mengkloning indikator berstatus <b>AKTIF</b>, serta memindahkan otomatis <b>Risiko Residu tinggi</b>, <b>ICRA aktif</b>, dan <b>RTL belum tuntas</b>.
       </p>
       <form id="rollover-form" class="form-stack">
         <div class="form-grid-2">
@@ -352,6 +391,56 @@ function renderRolloverAuditTab(ctx) {
       `}
     </div>
   `;
+
+  // Handler Reset Data Khusus SUPER_ADMIN
+  const resetForm = document.getElementById('superadmin-reset-form');
+  if (resetForm) {
+    resetForm.onsubmit = async (e) => {
+      e.preventDefault();
+      const scope = document.getElementById('reset-scope-sel').value;
+      const confirmTxt = document.getElementById('reset-confirm-txt').value.trim().toUpperCase();
+      if (confirmTxt !== 'RESET') {
+        return showToast('Ketik kata RESET dengan benar untuk konfirmasi.', 'warn');
+      }
+
+      const scopeLabel = scope === 'ALL' ? `SELURUH DATA TAHUN ${ctx.year}` : `DATA ${scope} TAHUN ${ctx.year}`;
+      if (!confirm(`KONFIRMASI AKHIR: Anda yakin akan menghapus permanen ${scopeLabel}? Tindakan ini tidak dapat dibatalkan.`)) {
+        return;
+      }
+
+      const btn = document.getElementById('btn-run-reset');
+      btn.disabled = true;
+      btn.textContent = 'Menghapus data di Google Sheets...';
+
+      const res = await apiClient.resetData({ year: ctx.year, scope });
+      btn.disabled = false;
+      btn.textContent = '🗑 Eksekusi Reset Data Sekarang';
+
+      if (!res.ok) {
+        return showToast(res.error || 'Reset data gagal.', 'err', 5000);
+      }
+
+      // Bersihkan snapshot memori & draf lokal IndexedDB agar tampilan langsung kosong bersih
+      snapshotCache.invalidate(ctx.year);
+      await snapshotCache.load(ctx.year, true);
+      if (scope === 'ALL') {
+        try { indexedDB.deleteDatabase('SIMUTU_LOCAL_DRAFTS'); } catch (_) {}
+      }
+
+      const summaryList = Object.entries(res.summary || {})
+        .map(([k, v]) => `<li><code>${k}</code>: <b>${v}</b> baris dibersihkan</li>`)
+        .join('');
+
+      document.getElementById('reset-confirm-txt').value = '';
+      document.getElementById('reset-result-box').innerHTML = `
+        <div class="alert alert-info">
+          <strong>Reset ${scopeLabel} Selesai!</strong>
+          <ul style="margin:6px 0 0;padding-left:18px;font-size:12.5px">${summaryList}</ul>
+        </div>
+      `;
+      showToast(`Reset ${scopeLabel} berhasil diselesaikan.`, 'ok', 5000);
+    };
+  }
 
   document.getElementById('rollover-form').onsubmit = async (e) => {
     e.preventDefault();
