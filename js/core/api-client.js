@@ -51,8 +51,8 @@ async function request(path, { method = 'GET', body = null, useIkpToken = false,
 export const apiClient = {
   // Publik & Auth
   login: (nip, pin) => request('/api/auth/login', { method: 'POST', body: { nip, pin }, publicRoute: true }),
-  submitAnonymousIkp: (payload) => request('/api/ikp/report-anonymous', { method: 'POST', body: payload, publicRoute: true }),
-  submitAnonymousBudaya: (payload) => request('/api/ikp/budaya-anonymous', { method: 'POST', body: payload, publicRoute: true }),
+  submitAnonymousIkp: (payload) => request('/api/ikp/report-anonymous', { method: 'POST', body: payload, publicRoute: false }),
+  submitAnonymousBudaya: (payload) => request('/api/ikp/budaya-anonymous', { method: 'POST', body: payload, publicRoute: false }),
   unlockIkp: (pin) => request('/api/auth/ikp-unlock', { method: 'POST', body: { pin } }),
 
   // Registry & Modul Mutu Umum
