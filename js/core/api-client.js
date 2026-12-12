@@ -2,6 +2,13 @@ import { APP_CONFIG } from '../../config/app.config.js';
 import { authGuard } from './auth-guard.js';
 import { store, showToast } from './store.js';
 
+// Penanda waktu tulis terakhir agar bacaan 60 detik berikutnya otomatis bypass Edge Cache
+let lastWriteAt = 0;
+
+function isFreshNeeded(explicitFresh = false) {
+  return explicitFresh || (Date.now() - lastWriteAt < 60000);
+}
+
 async function request(path, { method = 'GET', body = null, useIkpToken = false, publicRoute = false } = {}) {
   store.set({ syncStatus: 'busy' });
   const headers = { 'Content-Type': 'application/json' };
@@ -35,6 +42,10 @@ async function request(path, { method = 'GET', body = null, useIkpToken = false,
       return { ok: false, error: 'Unauthorized' };
     }
 
+    if (method === 'POST' && res.ok && data.ok) {
+      lastWriteAt = Date.now();
+    }
+
     store.set({ syncStatus: res.ok ? 'online' : 'error' });
     return data;
   } catch (err) {
@@ -49,16 +60,17 @@ async function request(path, { method = 'GET', body = null, useIkpToken = false,
 }
 
 export const apiClient = {
-  // Publik & Auth
+  // Login (Publik) & Pelaporan IKP / Budaya KP (Wajib Login Karyawan, Tetap Anonim di DB)
   login: (nip, pin) => request('/api/auth/login', { method: 'POST', body: { nip, pin }, publicRoute: true }),
   submitAnonymousIkp: (payload) => request('/api/ikp/report-anonymous', { method: 'POST', body: payload, publicRoute: false }),
   submitAnonymousBudaya: (payload) => request('/api/ikp/budaya-anonymous', { method: 'POST', body: payload, publicRoute: false }),
   unlockIkp: (pin) => request('/api/auth/ikp-unlock', { method: 'POST', body: { pin } }),
 
-  // Registry & Modul Mutu Umum
-  getRegistry: (fresh = false) => request(`/api/registry${fresh ? '?fresh=1' : ''}`),
+  // Registry & Modul Mutu Umum (otomatis fresh=1 selama 60 detik pasca POST)
+  getRegistry: (fresh = false) =>
+    request(`/api/registry${isFreshNeeded(fresh) ? '?fresh=1' : ''}`),
   getModul: (modul, year = store.get('activeYear'), period = 'all', fresh = false) =>
-    request(`/api/modul/${modul}?year=${encodeURIComponent(year)}&period=${encodeURIComponent(period)}${fresh ? '&fresh=1' : ''}`),
+    request(`/api/modul/${modul}?year=${encodeURIComponent(year)}&period=${encodeURIComponent(period)}${isFreshNeeded(fresh) ? '&fresh=1' : ''}`),
   saveModul: (modul, record, year = store.get('activeYear')) =>
     request(`/api/modul/${modul}`, { method: 'POST', body: { year, record } }),
 
@@ -68,7 +80,7 @@ export const apiClient = {
 
   // Report Studio, Upload Drive, AI & Admin
   getReportBundle: (period, year = store.get('activeYear'), fresh = false) =>
-    request(`/api/report-bundle?year=${encodeURIComponent(year)}&period=${encodeURIComponent(period)}${fresh ? '&fresh=1' : ''}`),
+    request(`/api/report-bundle?year=${encodeURIComponent(year)}&period=${encodeURIComponent(period)}${isFreshNeeded(fresh) ? '&fresh=1' : ''}`),
   uploadEvidence: (payload) => request('/api/upload-evidence', { method: 'POST', body: payload }),
   generateAI: (payload) => request('/api/ai/generate', { method: 'POST', body: payload }),
   lockPeriod: (payload) => request('/api/admin/period-lock', { method: 'POST', body: payload }),
