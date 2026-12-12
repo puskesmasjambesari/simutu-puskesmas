@@ -72,5 +72,6 @@ export const apiClient = {
   uploadEvidence: (payload) => request('/api/upload-evidence', { method: 'POST', body: payload }),
   generateAI: (payload) => request('/api/ai/generate', { method: 'POST', body: payload }),
   lockPeriod: (payload) => request('/api/admin/period-lock', { method: 'POST', body: payload }),
-  runRollover: (payload) => request('/api/admin/rollover', { method: 'POST', body: payload })
+  runRollover: (payload) => request('/api/admin/rollover', { method: 'POST', body: payload }),
+  resetData: (payload) => request('/api/admin/reset-data', { method: 'POST', body: payload })
 };
