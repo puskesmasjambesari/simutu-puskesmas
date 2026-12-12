@@ -464,11 +464,14 @@ function renderResetTab(ctx) {
 
     document.getElementById('reset-confirm-txt').value = '';
     document.getElementById('reset-result-box').innerHTML = `
-      <div class="alert alert-info">
-        <strong>Reset ${scopeLabel} Selesai!</strong>
-        <ul style="margin:6px 0 0;padding-left:18px;font-size:12.5px">${summaryList}</ul>
-      </div>
-    `;
+        <div class="alert alert-info">
+          <strong>Reset ${scopeLabel} Selesai!</strong><br/>
+          File DB Target: <b>${escapeHtml(res.spreadsheet_name || '-')}</b>
+          ${res.spreadsheet_url ? `(<a href="${res.spreadsheet_url}" target="_blank">Buka File Google Sheets Target ↗</a>)` : ''}
+          <ul style="margin:6px 0 8px;padding-left:18px;font-size:12.5px">${summaryList}</ul>
+          <a href="#/dashboard" class="btn btn-primary btn-xs">→ Buka Beranda &amp; Cek KPI (Harus 0)</a>
+        </div>
+      `;
     showToast(`Reset ${scopeLabel} berhasil diselesaikan.`, 'ok', 5000);
   };
 }
