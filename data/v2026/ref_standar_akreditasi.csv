@@ -1,0 +1,4 @@
+kode_ep,bab,standar,kriteria,uraian_ep,modul_terkait,jenis_bukti_rdows,regulasi_rujukan
+5.1.2.a,V,5.1,5.1.2,"Ditetapkan indikator mutu Puskesmas (INM, IMPP, IMPEL)",INM|IMPP|IMPEL,R|D,"Permenkes 30/2022; KMK Akreditasi Puskesmas"
+5.2.1.b,V,5.2,5.2.1,"Dilakukan identifikasi dan analisis risiko serta penyusunan register risiko",PROFI_MR|HVA_MFK|HRA_K3,D|W,"KMK Akreditasi Puskesmas Bab V"
+5.5.3.a,V,5.5,5.5.3,"Dilakukan surveilans HAIs dan audit kepatuhan bundles PPI",PPI|HAIS|AUDIT_PPI,D|O|W,"Permenkes 27/2017"
