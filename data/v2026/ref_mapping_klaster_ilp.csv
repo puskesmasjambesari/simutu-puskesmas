@@ -1,6 +1,6 @@
-kode_klaster,nama_klaster,ruang_lingkup_layanan,peran_pj_default
-K1,"Klaster 1: Manajemen","Manajemen Inti, Ketatausahaan, SDM, Sarpras/MFK, Mutu & K3",PJ_KLASTER_1
-K2,"Klaster 2: Ibu dan Anak","Pelayanan Ibu Hamil/Bersalin/Nifas, Balita, Anak Prasekolah & Remaja",PJ_KLASTER_2
-K3,"Klaster 3: Usia Dewasa dan Lansia","Skrining PTM, Pelayanan Dewasa, Kesehatan Jiwa & Lansia",PJ_KLASTER_3
-K4,"Klaster 4: Penanggulangan Penyakit Menular","Surveilans, P2P (TB, HIV, DBD), Kesehatan Lingkungan",PJ_KLASTER_4
-K5,"Lintas Klaster","UGD, Rawat Inap, Farmasi, Laboratorium, Gigi & Mulut",PJ_LINTAS_KLASTER
+kode_klaster,nama_klaster,sasaran_siklus_hidup,ruang_lingkup_layanan,peran_pj_rbac,modul_wajib_klaster,dasar_regulasi
+K1,"Klaster 1: Manajemen","Internal Puskesmas & Jejaring","Manajemen inti Puskesmas, ketatausahaan & arsip, SDM, sarana prasarana & perbekalan kesehatan (MFK/K3), mutu pelayanan, keuangan & aset, sistem informasi digital, jejaring, dan pemberdayaan masyarakat","PJ_KLASTER_1","IMPEL|HVA_MFK|HRA_K3|PROFI_MR|SKM|AUDIT_INTERNAL|RTM","Permenkes 19/2024 Pasal 54"
+K2,"Klaster 2: Kesehatan Ibu dan Anak","Ibu hamil, bersalin, nifas, bayi, balita, anak prasekolah, anak usia sekolah, dan remaja","Pelayanan ANC sesuai standar, persalinan normal/PONED, nifas, KB, imunisasi dasar, pemantauan tumbuh kembang/gizi balita, MTBS, kesehatan anak usia sekolah & remaja","PJ_KLASTER_2","INM|IMPEL|SKP|PPI","Permenkes 19/2024"
+K3,"Klaster 3: Kesehatan Dewasa dan Lanjut Usia","Penduduk usia dewasa (18-59 tahun) dan lanjut usia (>=60 tahun)","Skrining & pengendalian PTM (hipertensi, DM, kanker, indra), pelayanan kesehatan jiwa, kesehatan kerja usia produktif, dan pelayanan geriatri/lansia","PJ_KLASTER_3","IMPEL|SKP|PPI","Permenkes 19/2024"
+K4,"Klaster 4: Penanggulangan Penyakit Menular dan Kesehatan Lingkungan","Seluruh penduduk wilayah kerja & lingkungan","Surveilans epidemiologi, kewaspadaan dini & respons KLB (SKDR), pencegahan & pengendalian penyakit menular (TB, HIV, DBD, hepatitis, diare, kusta), serta penyehatan lingkungan & sanitasi","PJ_KLASTER_4","INM|IMPEL|ICRA_OUTBREAK|PPI","Permenkes 19/2024"
+K5,"Lintas Klaster","Seluruh kelompok sasaran lintas klaster","Pelayanan kegawatdaruratan (UGD), rawat inap, kefarmasian, laboratorium, pelayanan kesehatan gigi dan mulut, penanggulangan krisis kesehatan, dan rehabilitasi medik dasar","PJ_LINTAS_KLASTER","INM|IMPP|IMPEL|SKP|PPI|HAIS|ICRA_KONSTRUKSI","Permenkes 19/2024 Pasal 44"
