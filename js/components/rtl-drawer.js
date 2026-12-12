@@ -1,0 +1,216 @@
+import { apiClient } from '../core/api-client.js';
+import { store, showToast } from '../core/store.js';
+
+export function openRtlDrawer({
+  existing = null,
+  source_modul = 'INM',
+  source_ref_id = '',
+  kode_klaster_ilp = 'K1',
+  periode_asal = store.get('activePeriod'),
+  masalah_ringkas = '',
+  context_angka = {},
+  kode_ep = '',
+  onSaved = null
+} = {}) {
+  const root = document.getElementById('drawer-root');
+  if (!root) return;
+
+  const isRO = store.isReadOnlyYear();
+  const rec = existing || {
+    id_rtl: '',
+    source_modul,
+    source_ref_id,
+    kode_klaster_ilp,
+    periode_asal,
+    periode_target_tl: nextPeriod(periode_asal),
+    masalah_ringkas,
+    akar_masalah: '',
+    rencana_tl: '',
+    pj_tl: store.get('user')?.nama_lengkap || '',
+    indikator_keberhasilan: '',
+    realisasi_tl: '',
+    status_tl: 'OPEN',
+    bukti_tl_drive_ref: '',
+    ai_draft_json: ''
+  };
+
+  root.innerHTML = `
+    <div class="drawer-box">
+      <div class="card-header">
+        <div>
+          <h3>${rec.id_rtl ? 'Perbarui Analisis, RTL & TL' : 'Buat Analisis & RTL Baru'}</h3>
+          <small style="color:var(--text-muted)">${rec.source_modul} · Ref: ${rec.source_ref_id || '-'} · Klaster ${rec.kode_klaster_ilp}</small>
+        </div>
+        <button type="button" id="rtl-close" class="btn btn-outline btn-xs">Tutup</button>
+      </div>
+
+      ${rec.status_verifikasi === 'TIDAK_VALID' ? `
+        <div class="alert alert-danger" style="margin-bottom:12px">
+          <strong>Masukan Ketua Tim Mutu (Revisi ke-${rec.revisi_ke || 0}):</strong><br/>
+          ${escapeHtml(rec.catatan_verifikasi_ketua || '-')}
+        </div>
+      ` : ''}
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px">
+        <span class="badge badge-info">Estafet PDCA/PDSA Berkelanjutan</span>
+        <button type="button" id="btn-rtl-ai" class="btn btn-accent btn-sm" ${isRO ? 'disabled' : ''}>
+          ✨ Bantu Susun Draf (AI Gemini)
+        </button>
+      </div>
+
+      <form id="rtl-form" class="form-stack">
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label>Periode Asal</label>
+            <input type="text" name="periode_asal" value="${escapeHtml(rec.periode_asal)}" readonly />
+          </div>
+          <div class="form-group">
+            <label>Target Periode TL</label>
+            <select name="periode_target_tl" ${isRO ? 'disabled' : ''}>
+              ${['TW1', 'TW2', 'TW3', 'TW4', 'TAHUN_DEPAN'].map(p =>
+                `<option value="${p}" ${rec.periode_target_tl === p ? 'selected' : ''}>${p}</option>`
+              ).join('')}
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Ringkasan Masalah / Kesenjangan</label>
+          <textarea name="masalah_ringkas" rows="2" required ${isRO ? 'disabled' : ''}>${escapeHtml(rec.masalah_ringkas)}</textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Analisis Akar Masalah (5 Whys / Fishbone)</label>
+          <textarea id="rtl-akar" name="akar_masalah" rows="3" required ${isRO ? 'disabled' : ''}>${escapeHtml(rec.akar_masalah)}</textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Rencana Tindak Lanjut (RTL)</label>
+          <textarea id="rtl-rencana" name="rencana_tl" rows="3" required ${isRO ? 'disabled' : ''}>${escapeHtml(rec.rencana_tl)}</textarea>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label>Penanggung Jawab TL</label>
+            <input type="text" name="pj_tl" value="${escapeHtml(rec.pj_tl)}" required ${isRO ? 'disabled' : ''} />
+          </div>
+          <div class="form-group">
+            <label>Status Tindak Lanjut</label>
+            <select name="status_tl" ${isRO ? 'disabled' : ''}>
+              ${['OPEN', 'IN_PROGRESS', 'CLOSED', 'CARRIED_OVER'].map(st =>
+                `<option value="${st}" ${rec.status_tl === st ? 'selected' : ''}>${st}</option>`
+              ).join('')}
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Indikator Keberhasilan Perbaikan</label>
+          <input id="rtl-indikator" type="text" name="indikator_keberhasilan" value="${escapeHtml(rec.indikator_keberhasilan)}" required ${isRO ? 'disabled' : ''} />
+        </div>
+
+        <div class="form-group">
+          <label>Realisasi Tindak Lanjut (TL) &amp; Evaluasi</label>
+          <textarea name="realisasi_tl" rows="2" placeholder="Diisi saat TL berjalan/selesai..." ${isRO ? 'disabled' : ''}>${escapeHtml(rec.realisasi_tl)}</textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Tautan Bukti TL Google Drive (Opsional)</label>
+          <input type="url" name="bukti_tl_drive_ref" value="${escapeHtml(rec.bukti_tl_drive_ref)}" placeholder="https://drive.google.com/..." ${isRO ? 'disabled' : ''} />
+        </div>
+
+        <input type="hidden" id="rtl-ai-json" name="ai_draft_json" value="${escapeHtml(rec.ai_draft_json || '')}" />
+
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px">
+          <button type="button" id="rtl-cancel" class="btn btn-outline">Batal</button>
+          <button type="submit" id="rtl-save" class="btn btn-primary" ${isRO ? 'disabled' : ''}>
+            Simpan &amp; Ajukan Verifikasi Ketua Mutu
+          </button>
+        </div>
+      </form>
+    </div>
+  `;
+
+  root.classList.remove('hidden');
+  const close = () => { root.classList.add('hidden'); root.innerHTML = ''; };
+  root.onclick = (e) => { if (e.target === root) close(); };
+  document.getElementById('rtl-close').onclick = close;
+  document.getElementById('rtl-cancel').onclick = close;
+
+  // Bantuan AI Gemini via Cloudflare Worker
+  document.getElementById('btn-rtl-ai').onclick = async () => {
+    const btn = document.getElementById('btn-rtl-ai');
+    btn.disabled = true;
+    btn.textContent = 'Menyusun draf AI...';
+
+    const standarCsv = (store.get('csvData').standar || []).filter(s =>
+      !kode_ep || kode_ep.includes(s.kode_ep) || s.modul_terkait.includes(rec.source_modul)
+    ).slice(0, 5);
+
+    const res = await apiClient.generateAI({
+      task_type: 'rtl_draft',
+      context_data: {
+        modul: rec.source_modul,
+        klaster: rec.kode_klaster_ilp,
+        periode: rec.periode_asal,
+        masalah: document.querySelector('#rtl-form [name="masalah_ringkas"]').value,
+        angka_terverifikasi: context_angka
+      },
+      csv_regulasi: standarCsv
+    });
+
+    btn.disabled = false;
+    btn.textContent = '✨ Bantu Susun Draf (AI Gemini)';
+
+    if (!res.ok) {
+      showToast(res.error || 'AI tidak dapat dihubungi.', 'err');
+      return;
+    }
+
+    const d = res.data || {};
+    if (d.akar_masalah) document.getElementById('rtl-akar').value = d.akar_masalah;
+    if (d.rencana_tl) document.getElementById('rtl-rencana').value = d.rencana_tl;
+    if (d.indikator_keberhasilan) document.getElementById('rtl-indikator').value = d.indikator_keberhasilan;
+    document.getElementById('rtl-ai-json').value = JSON.stringify({ provider: res.provider, ...d });
+    showToast(`Draf analisis disusun oleh ${res.provider}. Silakan tinjau sebelum disimpan.`, 'ok');
+  };
+
+  // Simpan ke T_Analisis_RTL_TL
+  document.getElementById('rtl-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const saveBtn = document.getElementById('rtl-save');
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Menyimpan...';
+
+    const fd = Object.fromEntries(new FormData(e.target).entries());
+    const payloadRecord = {
+      ...rec,
+      ...fd,
+      source_modul: rec.source_modul,
+      source_ref_id: rec.source_ref_id,
+      kode_klaster_ilp: rec.kode_klaster_ilp
+    };
+
+    const res = await apiClient.saveModul('rtl', payloadRecord);
+    saveBtn.disabled = false;
+    saveBtn.textContent = 'Simpan & Ajukan Verifikasi Ketua Mutu';
+
+    if (!res.ok) {
+      showToast(res.error || 'Gagal menyimpan RTL.', 'err');
+      return;
+    }
+    showToast('Analisis & RTL tersimpan (menunggu verifikasi Ketua Tim Mutu).', 'ok');
+    close();
+    if (typeof onSaved === 'function') onSaved(res.record);
+  };
+}
+
+function nextPeriod(p) {
+  return { TW1: 'TW2', TW2: 'TW3', TW3: 'TW4', TW4: 'TAHUN_DEPAN' }[p] || 'TW2';
+}
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, m => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[m]));
+}
