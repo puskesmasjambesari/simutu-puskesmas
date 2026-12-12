@@ -3,17 +3,17 @@ import { store } from './store.js';
 
 export const ROUTES = [
   { path: '/dashboard', label: 'Beranda & Radar', group: 'UTAMA', roles: ['*'], loader: () => import('../modules/dashboard-radar.js') },
-  { path: '/wizard', label: 'Wizard Penetapan Awal', group: 'AWAL TAHUN', roles: ['SUPER_ADMIN', 'KETUA_MUTU', 'PJ_KLASTER', 'PJ_TIM'], loader: () => import('../modules/wizard-penetapan.js') },
+  { path: '/wizard', label: 'Wizard Penetapan Awal', group: 'AWAL TAHUN', roles: ['SUPER_ADMIN', 'KETUA_MUTU', 'KETUA_TIM_MUTU', 'ANGGOTA_TIM_MUTU', 'PJ_KLASTER', 'PJ_TIM'], loader: () => import('../modules/wizard-penetapan.js') },
   { path: '/validasi-ketua', label: 'Validasi & Verifikasi Ketua', group: 'AWAL TAHUN', roles: ['SUPER_ADMIN', 'KETUA_MUTU'], loader: () => import('../modules/validasi-ketua.js') },
   { path: '/indikator', label: 'INM, IMPP, IMPEL & SKP', group: 'INPUT RUTIN', roles: ['*'], loader: () => import('../modules/mod-indikator.js') },
-  { path: '/ppi-icra', label: 'PPI, HAIs & 3 ICRA', group: 'INPUT RUTIN', roles: ['SUPER_ADMIN', 'KETUA_MUTU', 'KAPUS', 'PJ_TIM', 'PJ_KLASTER'], loader: () => import('../modules/mod-icra-ppi.js') },
-  { path: '/risiko', label: 'HVA MFK, HRA K3 & MR', group: 'INPUT RUTIN', roles: ['SUPER_ADMIN', 'KETUA_MUTU', 'KAPUS', 'PJ_TIM', 'PJ_KLASTER'], loader: () => import('../modules/mod-risiko.js') },
-  { path: '/skm', label: 'Survei Kepuasan (SKM)', group: 'INPUT RUTIN', roles: ['SUPER_ADMIN', 'KETUA_MUTU', 'KAPUS', 'PJ_TIM', 'PJ_KLASTER'], loader: () => import('../modules/mod-skm.js') },
-  { path: '/audit', label: 'Audit Internal & PPI', group: 'INPUT RUTIN', roles: ['SUPER_ADMIN', 'KETUA_MUTU', 'KAPUS', 'AUDITOR', 'PJ_TIM', 'PJ_KLASTER'], loader: () => import('../modules/mod-audit.js') },
+  { path: '/ppi-icra', label: 'PPI, HAIs & 3 ICRA', group: 'INPUT RUTIN', roles: ['SUPER_ADMIN', 'KETUA_MUTU', 'KETUA_TIM_MUTU', 'ANGGOTA_TIM_MUTU', 'KAPUS', 'PJ_TIM', 'PJ_KLASTER'], loader: () => import('../modules/mod-icra-ppi.js') },
+  { path: '/risiko', label: 'HVA MFK, HRA K3 & MR', group: 'INPUT RUTIN', roles: ['SUPER_ADMIN', 'KETUA_MUTU', 'KETUA_TIM_MUTU', 'ANGGOTA_TIM_MUTU', 'KAPUS', 'PJ_TIM', 'PJ_KLASTER'], loader: () => import('../modules/mod-risiko.js') },
+  { path: '/skm', label: 'Survei Kepuasan (SKM)', group: 'INPUT RUTIN', roles: ['SUPER_ADMIN', 'KETUA_MUTU', 'KETUA_TIM_MUTU', 'ANGGOTA_TIM_MUTU', 'KAPUS', 'PJ_TIM', 'PJ_KLASTER'], loader: () => import('../modules/mod-skm.js') },
+  { path: '/audit', label: 'Audit Internal & PPI', group: 'INPUT RUTIN', roles: ['SUPER_ADMIN', 'KETUA_MUTU', 'KETUA_TIM_MUTU', 'ANGGOTA_TIM_MUTU', 'KAPUS', 'AUDITOR', 'PJ_TIM', 'PJ_KLASTER'], loader: () => import('../modules/mod-audit.js') },
   { path: '/kp-program', label: 'KP: 7 Standar, 7 Langkah, Budaya & IKP', group: 'KESELAMATAN PASIEN', roles: ['*'], loader: () => import('../modules/mod-kp-program.js') },
   { path: '/rtl-rtm', label: 'Analisis, RTL/TL & RTM', group: 'EVALUASI & LAPORAN', roles: ['*'], loader: () => import('../modules/mod-rtm.js') },
-  { path: '/report-studio', label: '🖨️ Report Studio TW/Tahunan', group: 'EVALUASI & LAPORAN', roles: ['SUPER_ADMIN', 'KETUA_MUTU', 'KAPUS', 'PJ_TIM'], loader: () => import('../report-studio/studio-shell.js') },
-  { path: '/admin-rollover', label: 'Admin, Lock & Rollover', group: 'SISTEM', roles: ['SUPER_ADMIN', 'KETUA_MUTU'], loader: () => import('../modules/mod-admin-rollover.js') }
+  { path: '/report-studio', label: '🖨️ Report Studio TW/Tahunan', group: 'EVALUASI & LAPORAN', roles: ['SUPER_ADMIN', 'KETUA_MUTU', 'KETUA_TIM_MUTU', 'ANGGOTA_TIM_MUTU', 'KAPUS', 'PJ_TIM', 'PJ_KLASTER'], loader: () => import('../report-studio/studio-shell.js') },
+  { path: '/admin-rollover', label: 'Admin, User, Lock & Rollover', group: 'SISTEM', roles: ['SUPER_ADMIN', 'KETUA_MUTU'], loader: () => import('../modules/mod-admin-rollover.js') }
 ];
 
 let activeModule = null;
