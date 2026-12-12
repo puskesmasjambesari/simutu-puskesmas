@@ -67,21 +67,17 @@ export async function navigateCurrentHash() {
       params: new URLSearchParams(queryStr || '')
     });
   } catch (err) {
-    // Fallback bersih agar Tahap 3 dapat diuji sebelum modul Tahap 4-6 ditambahkan
+    console.error('[SIMUTU Router Error]', route.path, err);
     activeModule = null;
     stage.innerHTML = `
-      <div class="module-sticky-toolbar">
-        <h2 style="margin:0;font-size:18px;color:var(--brand-navy)">${route.label}</h2>
-        <span class="badge badge-info">Tahun ${store.get('activeYear')} · ${store.get('activePeriod')}</span>
-      </div>
       <div class="card">
-        <div class="alert alert-info">
-          <strong>Fondasi Inti Tahap 3 Aktif!</strong><br/>
-          Modul <code>${route.path}</code> siap diisi pada Tahap 4–6. Data referensi CSV terdeteksi:
-          <b>${(store.get('csvData').indikator || []).length}</b> indikator kamus,
-          <b>${(store.get('csvData').standar || []).length}</b> EP akreditasi,
-          <b>${(store.get('csvData').icra || []).length}</b> item ICRA PPI,
-          <b>${(store.get('csvData').risiko || []).length}</b> item HVA/HRA/MR.
+        <div class="alert alert-danger">
+          <strong>Gagal memuat modul ${route.label} (${route.path}):</strong><br/>
+          <code>${String(err?.message || err)}</code><br/><br/>
+          <small>Pastikan seluruh berkas berikut sudah ada di repositori GitHub Pages Anda:
+          <code>js/core/snapshot-cache.js</code>, <code>js/core/api-client.js</code> (versi v2.0 dengan <code>getSnapshot</code>),
+          <code>js/components/narrative-modal.js</code>, dan <code>js/components/rtl-drawer.js</code>.
+          Tekan <b>Ctrl + Shift + R</b> untuk membersihkan cache browser.</small>
         </div>
       </div>
     `;
