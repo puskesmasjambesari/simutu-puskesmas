@@ -1,0 +1,5 @@
+kode_item,modul,sub_kelompok,uraian_parameter,skala_input,bobot,kode_ep
+SKM-U1,SKM,"9_UNSUR","Kesesuaian persyaratan pelayanan dengan jenis pelayanan",1-4,0.111,1.6.1.a
+KP-S1,KP_7STANDAR,"STANDAR_1","Hak pasien dan keluarga dalam pelayanan kesehatan",YA_SEBAGIAN_TIDAK,1,5.3.1.a
+KP-L1,KP_7LANGKAH,"LANGKAH_1","Bangun kesadaran akan nilai keselamatan pasien",YA_SEBAGIAN_TIDAK,1,5.3.2.a
+APPI-01,AUDIT_PPI,"BUNDLES_INFUS","Kepatuhan kebersihan tangan sebelum pemasangan kateter vena perifer",YA_TIDAK_NA,1,5.5.3.a
