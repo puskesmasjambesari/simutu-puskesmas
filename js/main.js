@@ -44,9 +44,6 @@ function bindAuthEvents() {
     showToast(`Selamat datang, ${res.user.nama_lengkap}`, 'ok');
     await bootAppShell(res.user);
   });
-
-  document.getElementById('btn-open-anon-ikp').addEventListener('click', openAnonymousIkpModal);
-  document.getElementById('btn-open-anon-budaya').addEventListener('click', openAnonymousBudayaModal);
 }
 
 function bindShellEvents() {
@@ -164,7 +161,7 @@ export function closeModal() {
   root.innerHTML = '';
 }
 
-function openAnonymousIkpModal() {
+export function openAnonymousIkpModal() {
   openModal(`
     <div class="card-header">
       <h3>🔒 Pelaporan Insiden Keselamatan Pasien (Anonim)</h3>
@@ -220,7 +217,7 @@ function openAnonymousIkpModal() {
   };
 }
 
-function openAnonymousBudayaModal() {
+export function openAnonymousBudayaModal() {
   const dims = [
     'Kerja sama dalam unit', 'Harapan & tindakan atasan', 'Pembelajaran organisasi',
     'Dukungan manajemen KP', 'Persepsi keseluruhan KP', 'Umpan balik komunikasi kesalahan',
