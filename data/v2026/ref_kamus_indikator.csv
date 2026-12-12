@@ -1,0 +1,4 @@
+kode_indikator,modul,klaster_default,nama_indikator,definisi_operasional,rumus_numerator,rumus_denominator,satuan,operator,target_default,frekuensi_input,kode_ep_list,sumber_regulasi
+INM-01,INM,LINTAS_KLASTER,"Kepatuhan Kebersihan Tangan","Kepatuhan petugas melakukan 5 momen cuci tangan","Jumlah peluang kebersihan tangan yang dilakukan benar","Total peluang kebersihan tangan yang diobservasi",%,≥,85,BULANAN,5.5.2.a|5.1.2.a,"Permenkes 30/2022"
+SKP-01,SKP,LINTAS_KLASTER,"Kepatuhan Identifikasi Pasien","Ketepatan identifikasi minimal 2 identitas sebelum tindakan","Jumlah tindakan dengan identifikasi benar","Total tindakan yang diobservasi",%,≥,100,BULANAN,5.3.1.a,"Permenkes 11/2017"
+HAIS-01,HAIS,PPI,"Insidens Rate Plebitis","Kejadian peradangan vena akibat pemasangan infus per 1000 hari pasang","Jumlah kejadian plebitis","Jumlah hari pemakaian infus × 1000",‰,≤,1.5,BULANAN,5.5.3.a,"Permenkes 27/2017"
