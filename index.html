@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIMUTU Puskesmas — Sistem Manajemen Mutu &amp; Akreditasi Terpadu</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/layout.css" />
+  <link rel="stylesheet" href="./css/components.css" />
+</head>
+<body>
+  <!-- ==================== LAYAR LOGIN & PELAPORAN ANONIM ==================== -->
+  <div id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="auth-logo">SM</div>
+        <div>
+          <h1>SIMUTU Puskesmas</h1>
+          <p>Sistem Mutu Terpadu, ILP, ICRA, KP, PPI &amp; Akreditasi</p>
+        </div>
+      </div>
+
+      <form id="login-form" class="form-stack" autocomplete="off">
+        <div class="form-group">
+          <label for="login-nip">NIP / ID Pengguna</label>
+          <input id="login-nip" name="nip" type="text" required placeholder="Contoh: ketuamutu" />
+        </div>
+        <div class="form-group">
+          <label for="login-pin">PIN Akses</label>
+          <input id="login-pin" name="pin" type="password" required placeholder="Masukkan PIN" />
+        </div>
+        <div id="login-error" class="alert alert-danger hidden"></div>
+        <button id="btn-login-submit" type="submit" class="btn btn-primary btn-block">Masuk Aplikasi</button>
+      </form>
+
+      <div class="auth-divider"><span>Jalur Cepat Non-Punitif (Rahasia &amp; Anonim)</span></div>
+      <div class="auth-quick-actions">
+        <button id="btn-open-anon-ikp" type="button" class="btn btn-outline-danger btn-sm">
+          🔒 Lapor Insiden KP (IKP)
+        </button>
+        <button id="btn-open-anon-budaya" type="button" class="btn btn-outline btn-sm">
+          📋 Isi Survei Budaya KP
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== APP SHELL UTAMA (SETELAH LOGIN) ==================== -->
+  <div id="app-shell" class="app-shell hidden">
+    <header id="topbar" class="topbar">
+      <div class="topbar-left">
+        <button id="btn-toggle-sidebar" class="icon-btn mobile-only" type="button" aria-label="Buka Menu">☰</button>
+        <div class="brand-inline">
+          <span class="brand-dot"></span>
+          <strong id="topbar-puskesmas-name">SIMUTU PUSKESMAS</strong>
+        </div>
+        <span id="readonly-banner" class="badge badge-dark hidden">MODE ARSIP (BACA SAJA)</span>
+      </div>
+
+      <div class="topbar-controls">
+        <label class="ctrl-inline">
+          <span>Tahun</span>
+          <select id="select-year" class="select-compact"></select>
+        </label>
+        <label class="ctrl-inline">
+          <span>Periode</span>
+          <select id="select-period" class="select-compact"></select>
+        </label>
+        <button id="btn-quick-report" type="button" class="btn btn-accent btn-sm">
+          🖨️ Generator Laporan TW/Tahunan
+        </button>
+        <span id="sync-indicator" class="sync-pill sync-ok" title="Status koneksi & cache">● Online</span>
+        <div class="user-chip">
+          <div class="user-meta">
+            <strong id="topbar-user-name">-</strong>
+            <small id="topbar-user-role">-</small>
+          </div>
+          <button id="btn-logout" type="button" class="btn btn-ghost btn-xs">Keluar</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="app-body">
+      <aside id="sidebar" class="sidebar">
+        <nav id="sidebar-nav" class="sidebar-nav" aria-label="Navigasi Modul Mutu"></nav>
+      </aside>
+      <main id="main-stage" class="module-scroll-area" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <!-- Host Modal, Slide-Over Drawer & Toast -->
+  <div id="modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true"></div>
+  <div id="drawer-root" class="drawer-backdrop hidden" role="dialog" aria-modal="true"></div>
+  <div id="toast-root" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
