@@ -102,25 +102,44 @@ function renderUsers(body, ctx) {
     syncUnitByRole();
   };
 
-  document.getElementById('u-form').onsubmit = async (e) => {
+document.getElementById('u-form').onsubmit = async (e) => {
     e.preventDefault();
-    const uSel = document.getElementById('u-unit');
-    const prevDis = uSel.disabled;
-    uSel.disabled = false;
-    const fd = Object.fromEntries(new FormData(e.target).entries());
-    uSel.disabled = prevDis;
+    const roleVal = document.getElementById('u-role').value;
+    const unitVal = ['SUPER_ADMIN', 'KETUA_MUTU', 'KAPUS'].includes(roleVal)
+      ? 'ALL'
+      : document.getElementById('u-unit').value;
+
+    if (!['SUPER_ADMIN', 'KETUA_MUTU', 'KAPUS'].includes(roleVal) && (!unitVal || unitVal === 'ALL')) {
+      return showToast('Pilih Unit / Tim spesifik (bukan Keseluruhan Puskesmas) untuk Ketua Tim / Anggota Tim.', 'warn');
+    }
+
+    const payload = {
+      user_key: document.getElementById('u-key').value.trim(),
+      nama_lengkap: document.getElementById('u-nama').value.trim(),
+      nip: document.getElementById('u-nip').value.trim(),
+      role: roleVal,
+      unit_tim: unitVal,
+      pin: document.getElementById('u-pin').value.trim(),
+      aktif: document.getElementById('u-aktif').value
+    };
 
     const btn = document.getElementById('u-save');
     btn.disabled = true; btn.textContent = 'Menyimpan...';
-    const res = await apiClient.saveUser(fd);
+    const res = await apiClient.saveUser(payload);
     btn.disabled = false; btn.textContent = '💾 Simpan User';
     if (!res.ok) return showToast(res.error || 'Gagal menyimpan user.', 'err');
 
-    const idx = usersList.findIndex(x => x.user_key === res.user.user_key);
-    if (idx >= 0) usersList[idx] = res.user;
-    else usersList.push(res.user);
+    // Tarik ulang langsung dari Spreadsheet agar 100% sinkron dengan yang tertulis di Sheets
+    const freshList = await apiClient.listUsers();
+    if (freshList.ok && Array.isArray(freshList.users)) {
+      usersList = freshList.users;
+    } else if (res.user) {
+      const idx = usersList.findIndex(x => x.user_key === res.user.user_key);
+      if (idx >= 0) usersList[idx] = res.user;
+      else usersList.push(res.user);
+    }
     store.set({ usersDirectory: [...usersList] });
-    showToast('User ' + res.user.nama_lengkap + ' disimpan.', 'ok');
+    showToast('User ' + res.user.nama_lengkap + ' tersimpan di Spreadsheet (' + res.user.unit_tim + ').', 'ok');
     renderAdmin(ctx);
   };
 
