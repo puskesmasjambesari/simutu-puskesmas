@@ -1,63 +1,38 @@
 import { apiClient } from '../core/api-client.js';
 import { store } from '../core/store.js';
 
-/**
- * Mengirimkan ringkasan angka deterministik terverifikasi + potongan CSV regulasi ke Worker AI
- */
-export async function generateReportAINarrative(taskType, bundle, computedSummary) {
-  const standarCsv = (store.get('csvData').standar || []).slice(0, 15).map(s => ({
-    kode_ep: s.kode_ep,
-    uraian: s.uraian_ringkas_ep,
-    regulasi: s.regulasi_rujukan
-  }));
+export async function generateReportAINarrative(taskType, bundle, computed, scopeLabel) {
+  const standarCsv = (store.get('csvData').standar || []).slice(0, 12).map(function (s) {
+    return { kode_ep: s.kode_ep, uraian: s.uraian_ringkas_ep };
+  });
 
-  const contextData = {
-    puskesmas: store.get('configMap')?.NAMA_PUSKESMAS || 'Puskesmas',
+  const d = bundle.data || {};
+  const ctxData = {
+    puskesmas: (store.get('configMap') && store.get('configMap').NAMA_PUSKESMAS) || 'UPTD Puskesmas Jambesari',
+    cakupan_laporan: scopeLabel,
     tahun: bundle.year,
     periode: bundle.period,
-    kelengkapan_verifikasi_ketua: bundle.pre_flight,
-    ringkasan_indikator: {
-      total_aktif: computedSummary.recapRows.length,
-      tercapai: computedSummary.recapRows.filter(r => r.met === true).length,
-      belum_tercapai: computedSummary.recapRows
-        .filter(r => r.met === false)
-        .map(r => ({
-          modul: r.modul,
-          klaster: r.klaster,
-          judul: r.judul,
-          capaian: r.recapVal,
-          target: `${r.operator} ${r.target}${r.satuan}`
-        }))
+    verifikasi: bundle.pre_flight,
+    indikator: {
+      total: computed.recapRows.length,
+      tercapai: computed.recapRows.filter(function (r) { return r.met === true; }).length,
+      belum_tercapai: computed.recapRows.filter(function (r) { return r.met === false; }).map(function (r) {
+        return { modul: r.modul, judul: r.judul, capaian: r.recapVal, target: r.operator + ' ' + r.target + r.satuan };
+      })
     },
-    risiko_tinggi_ekstrem: (bundle.data.risiko || [])
-      .filter(r => ['HIGH', 'EXTREME'].includes(r.grading))
-      .slice(0, 10)
-      .map(r => ({ modul: r.modul, deskripsi: r.deskripsi_risiko, skor: r.skor_total, grading: r.grading })),
-    icra_ringkas: (bundle.data.icra || []).slice(0, 10).map(i => ({
-      jenis: i.jenis_icra,
-      judul: i.judul_atau_proyek,
-      kelas_atau_skor: i.kelas_kewaspadaan ? `Kelas ${i.kelas_kewaspadaan}` : i.skor_total,
-      status: i.status_icra
-    })),
-    skm_terbaru: (bundle.data.skm || []).slice(-3).map(s => ({
-      periode: s.periode,
-      ikm: s.nilai_ikm,
-      mutu: s.mutu_pelayanan,
-      terendah: s.unsur_terendah_json
-    })),
-    audit_temuan_mayor_minor: (bundle.data.audit || [])
-      .filter(a => ['MAYOR', 'MINOR'].includes(a.kategori_temuan))
-      .slice(0, 10)
-      .map(a => ({ modul: a.modul, unit: a.unit_klaster_sasaran, kategori: a.kategori_temuan, fakta: a.kondisi_fakta })),
-    rtl_terbuka: (bundle.data.rtl || [])
-      .filter(r => r.status_tl !== 'CLOSED')
-      .slice(0, 10)
-      .map(r => ({ modul: r.source_modul, masalah: r.masalah_ringkas, status: r.status_tl }))
+    risiko_tinggi: (d.risiko || []).filter(function (r) { return ['HIGH', 'EXTREME'].includes(r.grading); }).slice(0, 10),
+    icra: (d.icra || []).slice(0, 10),
+    skm: (d.skm || []).slice(-3),
+    kp_eval: (d.kp_program || []).slice(0, 16).map(function (k) {
+      return { komponen: k.komponen, item: k.judul_item || k.kode_item_csv, skor: k.skor_atau_jumlah, status: k.status_implementasi, eval: k.hasil_evaluasi_naratif };
+    }),
+    audit_temuan: (d.audit || []).filter(function (a) { return ['MAYOR', 'MINOR'].includes(a.kategori_temuan); }).slice(0, 10),
+    rtl_terbuka: (d.rtl || []).filter(function (r) { return r.status_tl !== 'CLOSED'; }).slice(0, 10)
   };
 
   return await apiClient.generateAI({
     task_type: taskType,
-    context_data: contextData,
+    context_data: ctxData,
     csv_regulasi: standarCsv
   });
 }
