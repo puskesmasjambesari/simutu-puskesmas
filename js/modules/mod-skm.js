@@ -1,192 +1,108 @@
 import { apiClient } from '../core/api-client.js';
-import { snapshotCache } from '../core/snapshot-cache.js';
+import { rbac } from '../core/rbac.js';
+import { syncEngine } from '../core/sync-engine.js';
 import { calcEngine } from '../core/calc-engine.js';
-import { showToast } from '../core/store.js';
+import { showToast, escapeHtml } from '../core/store.js';
 import { openRtlDrawer } from '../components/rtl-drawer.js';
+
+let hostEl = null;
+
+function renderSkm(ctx) {
+  if (!hostEl) return;
+  const canWrite = rbac.canWriteUnit('TIM_SKM');
+  const dis = canWrite ? '' : 'disabled';
+  const unsurCsv = (ctx.csvData.auditSkmKp || []).filter(function (r) { return r.modul === 'SKM'; });
+  const rows = syncEngine.getTable('skm', ctx.year);
+
+  const uInputs = Array.from({ length: 9 }, function (_, i) {
+    const u = unsurCsv[i];
+    const lb = u ? ('U' + (i + 1) + ': ' + String(u.uraian_parameter || '').split(':')[0]) : ('Unsur U' + (i + 1));
+    return '<div class="form-group"><label>' + escapeHtml(lb) + ' (1–4)</label><input type="number" step="0.01" min="1" max="4" class="skm-u" name="nilai_u' + (i + 1) + '" value="3.25" required ' + dis + ' /></div>';
+  }).join('');
+
+  const histRows = rows.length === 0
+    ? '<tr><td colspan="6" style="color:var(--text-muted)">Belum ada rekap SKM tersimpan.</td></tr>'
+    : rows.map(function (r, i) {
+        let low = [];
+        try { low = JSON.parse(r.unsur_terendah_json || '[]'); } catch (_) {}
+        const lowTxt = low.map(function (x) { return x.unsur + '(' + x.nilai + ')'; }).join(', ') || '-';
+        return '<tr><td><b>' + escapeHtml(r.periode) + '</b> · ' + escapeHtml(r.klaster_layanan) + '</td><td>' + escapeHtml(r.jumlah_responden) + '</td>' +
+          '<td><b>' + escapeHtml(r.nilai_ikm) + '</b> <span class="badge ' + (Number(r.nilai_ikm) >= 76.61 ? 'badge-ok' : 'badge-danger') + '">Mutu ' + escapeHtml(r.mutu_pelayanan) + '</span></td>' +
+          '<td>' + escapeHtml(lowTxt) + '</td><td><span class="badge ' + (r.status_verifikasi === 'VALID' ? 'badge-ok' : 'badge-info') + '">' + escapeHtml(r.status_verifikasi || 'MENUNGGU') + '</span></td>' +
+          '<td><button type="button" class="btn btn-outline-danger btn-xs skm-rtl" data-i="' + i + '">+ RTL</button></td></tr>';
+      }).join('');
+
+  hostEl.innerHTML = [
+    '<div class="module-sticky-toolbar">',
+    '  <div><h2 style="margin:0;font-size:18px;color:var(--brand-navy)">Survei Kepuasan Masyarakat (SKM 9 Unsur) — Tim SKM (' + ctx.year + ')</h2>',
+    '  <small style="color:var(--text-muted)">Eksklusif Unit: <b>TIM_SKM</b> · IKM otomatis &amp; 3 Unsur Terendah</small></div>',
+    '  <div style="display:flex;gap:8px;align-items:center"><span id="skm-badge" class="badge badge-info">IKM: -</span><button type="button" id="skm-ai" class="btn btn-accent btn-sm" ' + dis + '>✨ Analisis Keluhan (AI)</button></div>',
+    '</div>',
+    '<div class="card"><div class="card-header"><h3>Input Rekapitulasi SKM Periode</h3></div>',
+    '  <form id="skm-form" class="form-stack">',
+    '    <div class="form-grid-2">',
+    '      <div class="form-group"><label>Periode</label><select id="skm-per" name="periode" ' + dis + '><option value="TW1">TW1</option><option value="TW2">TW2</option><option value="TW3">TW3</option><option value="TW4">TW4</option><option value="SM1" selected>Semester I</option><option value="SM2">Semester II</option></select></div>',
+    '      <div class="form-group"><label>Layanan &amp; Jumlah Responden</label><div style="display:flex;gap:6px"><select name="klaster_layanan" style="flex:1" ' + dis + '><option value="PUSKESMAS_TOTAL">Seluruh Puskesmas</option><option value="K2">K2</option><option value="K3">K3</option><option value="K4">K4</option><option value="K5">K5</option></select><input type="number" name="jumlah_responden" min="1" value="150" style="width:92px" required ' + dis + ' /></div></div>',
+    '    </div>',
+    '    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:10px">' + uInputs + '</div>',
+    '    <div id="skm-low3" class="alert alert-info"></div>',
+    '    <div class="form-group"><label>Ringkasan Keluhan &amp; Fokus Perbaikan</label><textarea id="skm-kel" name="ringkasan_keluhan" rows="2" ' + dis + '></textarea></div>',
+    '    <div style="display:flex;justify-content:flex-end"><button type="submit" class="btn btn-primary btn-sm" ' + dis + '>💾 Simpan Rekap SKM</button></div>',
+    '  </form>',
+    '</div>',
+    '<div class="card"><div class="card-header"><h3>Riwayat SKM (' + rows.length + ')</h3></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Periode</th><th>n</th><th>IKM &amp; Mutu</th><th>3 Unsur Terendah</th><th>Verifikasi</th><th>RTL</th></tr></thead><tbody>' + histRows + '</tbody></table></div></div>'
+  ].join('\n');
+
+  const calc = function () {
+    const vals = Array.from(hostEl.querySelectorAll('.skm-u')).map(function (el) { return Number(el.value || 0); });
+    const out = calcEngine.calcSKM(vals);
+    const b = document.getElementById('skm-badge');
+    b.className = 'badge ' + (out.ikm >= 76.61 ? 'badge-ok' : 'badge-danger');
+    b.textContent = 'IKM: ' + out.ikm + ' · Mutu ' + out.mutu;
+    document.getElementById('skm-low3').innerHTML = '<strong>3 Unsur Terendah:</strong> ' + out.terendah3.map(function (x) { return '<span class="badge badge-warn" style="margin-right:4px">' + x.unsur + ': ' + x.nilai + '</span>'; }).join('');
+    return out;
+  };
+  hostEl.querySelectorAll('.skm-u').forEach(function (el) { el.addEventListener('input', calc); });
+  calc();
+
+  document.getElementById('skm-ai').onclick = async function (e) {
+    const btn = e.currentTarget; const c = calc();
+    btn.disabled = true; btn.textContent = 'AI...';
+    const r = await apiClient.generateAI({ task_type: 'field_assist', context_data: { nama_kolom: 'Ringkasan Analisis SKM 9 Unsur', periode: document.getElementById('skm-per').value, ikm: c.ikm, mutu: c.mutu, terendah: c.terendah3 } });
+    btn.disabled = false; btn.textContent = '✨ Analisis Keluhan (AI)';
+    if (!r.ok) return showToast(r.error || 'AI tidak tersedia.', 'err');
+    document.getElementById('skm-kel').value = (r.data && (r.data.teks || r.data.raw_text)) || '';
+  };
+
+  document.getElementById('skm-form').onsubmit = async function (e) {
+    e.preventDefault();
+    const fd = Object.fromEntries(new FormData(e.target).entries());
+    const c = calc();
+    const r = await apiClient.saveRecord('skm', Object.assign({}, fd, {
+      id_skm: 'SKM-' + ctx.year + '-' + fd.periode + '-' + fd.klaster_layanan, unit_tim: 'TIM_SKM',
+      nilai_ikm: c.ikm, mutu_pelayanan: c.mutu, unsur_terendah_json: JSON.stringify(c.terendah3)
+    }), ctx.year);
+    if (!r.ok) return showToast(r.error || 'Gagal menyimpan.', 'err');
+    syncEngine.applySavedRecord('skm', r.record, r.db_version, ctx.year);
+    showToast('Rekap SKM tersimpan instan.', 'ok');
+    renderSkm(ctx);
+  };
+
+  hostEl.querySelectorAll('.skm-rtl').forEach(function (b) {
+    b.onclick = function () {
+      const r = rows[Number(b.dataset.i)];
+      openRtlDrawer({ source_modul: 'SKM', unit_tim: 'TIM_SKM', source_ref_id: r.id_skm, kode_klaster_ilp: 'K1', periode_asal: r.periode, masalah_ringkas: 'SKM ' + r.periode + ' IKM ' + r.nilai_ikm + ' (Mutu ' + r.mutu_pelayanan + ').' });
+    };
+  });
+}
 
 export default {
   id: 'mod-skm',
   async mount(container, ctx) {
-    const unsurCsv = (ctx.csvData.auditSkmKp || []).filter(r => r.modul === 'SKM');
-    const dis = ctx.isReadOnly;
-
-    container.innerHTML = `
-      <div class="module-sticky-toolbar">
-        <div>
-          <h2 style="margin:0;font-size:18px;color:var(--brand-navy)">Survei Kepuasan Masyarakat (SKM 9 Unsur — ${ctx.year})</h2>
-          <small style="color:var(--text-muted)">Kalkulasi otomatis IKM PermenPANRB 14/2017 · Target INM-06 &ge; 76,61 · Bantuan AI</small>
-        </div>
-        <div style="display:flex;gap:6px">
-          <a href="#/report-studio?period=${encodeURIComponent(ctx.period)}" class="btn btn-accent btn-sm">🖨️ Laporan ${ctx.period}</a>
-          <button id="skm-sync" class="btn btn-outline btn-sm">↻ Sinkron</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <h3>Input Rekapitulasi SKM Periode</h3>
-          <div style="display:flex;gap:8px;align-items:center">
-            <div id="skm-live-badge" class="badge badge-info">IKM: -</div>
-            <button type="button" id="btn-skm-ai" class="btn btn-accent btn-xs" ${dis ? 'disabled' : ''}>✨ Analisis Keluhan &amp; Saran (AI)</button>
-          </div>
-        </div>
-        <form id="skm-form" class="form-stack">
-          <div class="form-grid-2">
-            <div class="form-group">
-              <label>Periode Survei</label>
-              <select id="skm-per" name="periode" ${dis ? 'disabled' : ''}>
-                <option value="TW1">TW 1</option><option value="TW2">TW 2</option>
-                <option value="TW3">TW 3</option><option value="TW4">TW 4</option>
-                <option value="SM1" selected>Semester I (SM1)</option><option value="SM2">Semester II (SM2)</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>Klaster / Unit Layanan &amp; Jumlah Responden</label>
-              <div style="display:flex;gap:6px">
-                <select name="klaster_layanan" style="flex:1" ${dis ? 'disabled' : ''}>
-                  <option value="PUSKESMAS_TOTAL">Seluruh Puskesmas (Gabungan)</option>
-                  <option value="K2">Klaster 2 (Ibu &amp; Anak)</option>
-                  <option value="K3">Klaster 3 (Dewasa &amp; Lansia)</option>
-                  <option value="K4">Klaster 4 (P2 &amp; Kesling)</option>
-                  <option value="K5">Lintas Klaster (UGD/Farmasi/Lab/Gigi)</option>
-                </select>
-                <input type="number" name="jumlah_responden" min="1" value="150" style="width:95px" required ${dis ? 'disabled' : ''} />
-              </div>
-            </div>
-          </div>
-
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px">
-            ${Array.from({ length: 9 }, (_, i) => {
-              const u = unsurCsv[i];
-              const lbl = u ? `U${i + 1}: ${u.uraian_parameter.split(':')[0]}` : `Unsur U${i + 1}`;
-              return `
-                <div class="form-group">
-                  <label title="${escapeHtml(u?.uraian_parameter || '')}">${escapeHtml(lbl)} (1.00–4.00)</label>
-                  <input type="number" step="0.01" min="1" max="4" class="skm-u" name="nilai_u${i + 1}" value="3.25" required ${dis ? 'disabled' : ''} />
-                </div>
-              `;
-            }).join('')}
-          </div>
-
-          <div id="skm-low3-box" class="alert alert-info"></div>
-
-          <div class="form-group">
-            <label>Ringkasan Analisis Keluhan &amp; Rekomendasi Perbaikan Layanan</label>
-            <textarea id="skm-keluhan" name="ringkasan_keluhan" rows="2" placeholder="Klik ✨ AI atau ketik ringkasan keluhan masyarakat..." ${dis ? 'disabled' : ''}></textarea>
-          </div>
-          <div style="display:flex;justify-content:flex-end">
-            <button type="submit" class="btn btn-primary btn-sm" ${dis ? 'disabled' : ''}>💾 Simpan Rekap SKM</button>
-          </div>
-        </form>
-      </div>
-
-      <div id="skm-list" class="card"></div>
-    `;
-
-    await snapshotCache.load(ctx.year, false);
-
-    const calcLive = () => {
-      const vals = Array.from(container.querySelectorAll('.skm-u')).map(el => Number(el.value || 0));
-      const res = calcEngine.calcSKM(vals);
-      const badge = document.getElementById('skm-live-badge');
-      badge.className = `badge ${res.ikm >= 76.61 ? 'badge-ok' : 'badge-danger'}`;
-      badge.textContent = `IKM: ${res.ikm} · Mutu ${res.mutu}`;
-      document.getElementById('skm-low3-box').innerHTML =
-        `<strong>3 Unsur Terendah (Prioritas RTL &amp; RTM):</strong> ` +
-        res.terendah3.map(x => `<span class="badge badge-warn" style="margin-right:4px">${x.unsur}: ${x.nilai}</span>`).join('');
-      return res;
-    };
-
-    container.querySelectorAll('.skm-u').forEach(el => el.addEventListener('input', calcLive));
-    calcLive();
-
-    const renderList = () => {
-      const rows = snapshotCache.getTable('skm', ctx.year);
-      const host = document.getElementById('skm-list');
-      host.innerHTML = `
-        <div class="card-header"><h3>Riwayat Pengukuran SKM (${rows.length} Periode)</h3></div>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead><tr><th>Periode &amp; Layanan</th><th>n</th><th>Nilai IKM &amp; Mutu</th><th>3 Unsur Terendah</th><th>Verifikasi</th><th>Aksi</th></tr></thead>
-            <tbody>
-              ${rows.length === 0 ? '<tr><td colspan="6" style="color:var(--text-muted)">Belum ada rekap SKM tersimpan.</td></tr>' :
-                rows.map((r, i) => {
-                  let low = [];
-                  try { low = JSON.parse(r.unsur_terendah_json || '[]'); } catch (_) {}
-                  return `
-                    <tr>
-                      <td><b>${r.periode}</b> · ${r.klaster_layanan}</td>
-                      <td>${r.jumlah_responden}</td>
-                      <td><b>${r.nilai_ikm}</b> <span class="badge ${Number(r.nilai_ikm) >= 76.61 ? 'badge-ok' : 'badge-danger'}">Mutu ${r.mutu_pelayanan}</span></td>
-                      <td>${low.map(x => `${x.unsur}(${x.nilai})`).join(', ') || '-'}</td>
-                      <td><span class="badge ${r.status_verifikasi === 'VALID' ? 'badge-ok' : r.status_verifikasi === 'TIDAK_VALID' ? 'badge-danger' : 'badge-info'}">${r.status_verifikasi}</span></td>
-                      <td><button class="btn btn-outline-danger btn-xs btn-skm-rtl" data-i="${i}">+ RTL Unsur Terendah</button></td>
-                    </tr>
-                  `;
-                }).join('')}
-            </tbody>
-          </table>
-        </div>
-      `;
-      host.querySelectorAll('.btn-skm-rtl').forEach(b => {
-        b.onclick = () => {
-          const r = rows[Number(b.dataset.i)];
-          openRtlDrawer({
-            source_modul: 'SKM', source_ref_id: r.id_skm,
-            kode_klaster_ilp: r.klaster_layanan === 'PUSKESMAS_TOTAL' ? 'K1' : r.klaster_layanan,
-            periode_asal: r.periode,
-            masalah_ringkas: `Hasil SKM ${r.periode} (${r.klaster_layanan}) IKM ${r.nilai_ikm} Mutu ${r.mutu_pelayanan}. 3 unsur terendah: ${r.unsur_terendah_json}.`,
-            context_angka: { ikm: r.nilai_ikm, mutu: r.mutu_pelayanan, responden: r.jumlah_responden },
-            kode_ep: '1.6.1.c'
-          });
-        };
-      });
-    };
-
-    document.getElementById('btn-skm-ai').onclick = async (e) => {
-      const btn = e.currentTarget;
-      const calc = calcLive();
-      btn.disabled = true; btn.textContent = 'AI menyusun...';
-      const r = await apiClient.generateAI({
-        task_type: 'field_assist',
-        context_data: {
-          nama_kolom: 'Ringkasan Analisis Hasil SKM 9 Unsur dan Fokus Perbaikan',
-          periode: document.getElementById('skm-per').value,
-          nilai_ikm: calc.ikm, mutu: calc.mutu, unsur_terendah: calc.terendah3,
-          keluhan_awal: document.getElementById('skm-keluhan').value.trim()
-        }
-      });
-      btn.disabled = false; btn.textContent = '✨ Analisis Keluhan & Saran (AI)';
-      if (!r.ok) return showToast(r.error || 'AI tidak tersedia.', 'err');
-      document.getElementById('skm-keluhan').value = r.data?.teks || r.data?.raw_text || '';
-      showToast(`Analisis SKM disusun AI (${r.provider}).`, 'ok');
-    };
-
-    document.getElementById('skm-form').onsubmit = async (e) => {
-      e.preventDefault();
-      const fd = Object.fromEntries(new FormData(e.target).entries());
-      const calc = calcLive();
-      const res = await apiClient.saveModul('skm', {
-        ...fd, id_skm: `SKM-${ctx.year}-${fd.periode}-${fd.klaster_layanan}`,
-        nilai_ikm: calc.ikm, mutu_pelayanan: calc.mutu,
-        unsur_terendah_json: JSON.stringify(calc.terendah3)
-      }, ctx.year);
-      if (!res.ok) return showToast(res.error || 'Gagal menyimpan SKM.', 'err');
-      snapshotCache.patchRecord('skm', res.record, ctx.year);
-      showToast(`Rekap SKM ${fd.periode} (IKM ${calc.ikm}) tersimpan instan.`, 'ok');
-      renderList();
-    };
-
-    document.getElementById('skm-sync').onclick = async () => {
-      await snapshotCache.load(ctx.year, true);
-      renderList();
-      showToast('Data SKM disinkronkan.', 'ok', 1500);
-    };
-
-    renderList();
-  }
+    hostEl = container;
+    await syncEngine.loadYear(ctx.year, false);
+    renderSkm(ctx);
+  },
+  onSync(ctx) { renderSkm(ctx); },
+  unmount() { hostEl = null; }
 };
-
-function escapeHtml(s) {
-  return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-}
