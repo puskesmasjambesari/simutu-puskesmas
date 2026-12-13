@@ -1,31 +1,28 @@
 import { APP_CONFIG } from '../config/app.config.js';
 import { apiClient } from './core/api-client.js';
-import { authGuard } from './core/auth-guard.js';
 import { store, showToast } from './core/store.js';
+import { UNIT_LABELS, ROLE_LABELS } from './core/rbac.js';
+import { syncEngine } from './core/sync-engine.js';
 import { loadAllReferenceCSVs } from './core/csv-loader.js';
-import { snapshotCache } from './core/snapshot-cache.js';
-import { initGlobalNarrativeModal } from './components/narrative-modal.js';
 import { renderSidebarNav, navigateCurrentHash } from './core/router.js';
+import { initGlobalNarrativeModal } from './components/narrative-modal.js';
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', function () {
   initGlobalNarrativeModal();
   bindAuthEvents();
   bindShellEvents();
   bindSyncIndicator();
 
-  const existingUser = authGuard.restoreSession();
-  if (existingUser) {
-    bootAppShell(existingUser);
-  }
+  const existing = store.restoreSession();
+  if (existing) bootAppShell(existing);
 });
 
 function bindAuthEvents() {
   const form = document.getElementById('login-form');
   const errBox = document.getElementById('login-error');
   const submitBtn = document.getElementById('btn-login-submit');
-  if (!form) return;
 
-  form.addEventListener('submit', async (e) => {
+  form.addEventListener('submit', async function (e) {
     e.preventDefault();
     errBox.classList.add('hidden');
     submitBtn.disabled = true;
@@ -44,68 +41,71 @@ function bindAuthEvents() {
       return;
     }
 
-    authGuard.saveSession(res.token, res.user);
-    showToast(`Selamat datang, ${res.user.nama_lengkap}`, 'ok');
+    store.saveSession(res.token, res.user);
+    showToast('Selamat datang, ' + res.user.nama_lengkap, 'ok');
     await bootAppShell(res.user);
   });
 }
 
 function bindShellEvents() {
-  // Collapse / Expand Sidebar Utama (Desktop & Mobile)
-  const toggleBtn = document.getElementById('btn-toggle-sidebar');
-  if (toggleBtn) {
-    toggleBtn.addEventListener('click', () => {
-      const appBody = document.querySelector('.app-body');
-      const sidebar = document.getElementById('sidebar');
-      if (window.innerWidth <= 960) {
-        sidebar?.classList.toggle('open');
-      } else {
-        const collapsed = appBody?.classList.toggle('sidebar-collapsed');
-        localStorage.setItem('simutu_sidebar_collapsed', collapsed ? '1' : '0');
-      }
-    });
+  document.getElementById('btn-toggle-sidebar').addEventListener('click', function () {
+    const appBody = document.getElementById('app-body');
+    const sidebar = document.getElementById('sidebar');
+    if (window.innerWidth <= 960) {
+      sidebar.classList.toggle('open');
+    } else {
+      const collapsed = appBody.classList.toggle('sidebar-collapsed');
+      localStorage.setItem('simutu_v3_sb_collapsed', collapsed ? '1' : '0');
+    }
+  });
+
+  if (window.innerWidth > 960 && localStorage.getItem('simutu_v3_sb_collapsed') === '1') {
+    document.getElementById('app-body').classList.add('sidebar-collapsed');
   }
 
-  // Pulihkan status collapse sidebar desktop dari sesi sebelumnya
-  if (window.innerWidth > 960 && localStorage.getItem('simutu_sidebar_collapsed') === '1') {
-    document.querySelector('.app-body')?.classList.add('sidebar-collapsed');
-  }
-
-  document.getElementById('btn-logout')?.addEventListener('click', () => {
-    authGuard.clearSession();
+  document.getElementById('btn-logout').addEventListener('click', function () {
+    store.clearSession();
     window.location.hash = '';
     window.location.reload();
   });
 
-  document.getElementById('select-year')?.addEventListener('change', async (e) => {
+  document.getElementById('btn-manual-sync').addEventListener('click', async function () {
+    showToast('Menyinkronkan data terbaru dari Google Sheets...', 'ok', 1600);
+    await syncEngine.loadYear(store.get('activeYear'), true);
+    await navigateCurrentHash();
+    showToast('Seluruh data berhasil disinkronkan.', 'ok', 1800);
+  });
+
+  document.getElementById('select-year').addEventListener('change', async function (e) {
     const yr = e.target.value;
-    const years = store.get('years');
-    const rec = years.find(y => String(y.tahun) === yr) || null;
+    const rec = (store.get('years') || []).find(function (y) { return String(y.tahun) === yr; }) || null;
     store.set({ activeYear: yr, activeYearRecord: rec });
     updateReadOnlyUI();
-    await loadAllReferenceCSVs(rec?.csv_version || APP_CONFIG.DEFAULT_CSV_VERSION);
-    await snapshotCache.load(yr, false);
+    await Promise.all([
+      loadAllReferenceCSVs(rec && rec.csv_version ? rec.csv_version : APP_CONFIG.DEFAULT_CSV_VERSION),
+      syncEngine.loadYear(yr, true)
+    ]);
     navigateCurrentHash();
   });
 
-  document.getElementById('select-period')?.addEventListener('change', (e) => {
+  document.getElementById('select-period').addEventListener('change', function (e) {
     store.set({ activePeriod: e.target.value });
     navigateCurrentHash();
   });
 
-  document.getElementById('btn-quick-report')?.addEventListener('click', () => {
-    window.location.hash = `#/report-studio?period=${encodeURIComponent(store.get('activePeriod'))}`;
+  document.getElementById('btn-quick-report').addEventListener('click', function () {
+    window.location.hash = '#/report-studio?period=' + encodeURIComponent(store.get('activePeriod'));
   });
 
   window.addEventListener('hashchange', navigateCurrentHash);
 }
 
 function bindSyncIndicator() {
-  store.subscribe('syncStatus', (status) => {
-    const el = document.getElementById('sync-indicator');
+  store.subscribe('syncStatus', function (status) {
+    const el = document.getElementById('btn-manual-sync');
     if (!el) return;
-    el.className = `sync-pill ${status === 'online' ? 'sync-ok' : status === 'busy' ? 'sync-busy' : 'sync-err'}`;
-    el.textContent = status === 'online' ? '● Online' : status === 'busy' ? '◐ Sinkron...' : '● Gangguan';
+    el.className = 'sync-pill ' + (status === 'online' ? 'sync-ok' : status === 'busy' ? 'sync-busy' : 'sync-err');
+    el.textContent = status === 'online' ? '● Tersinkron' : status === 'busy' ? '◐ Sinkron...' : '● Gangguan';
   });
 }
 
@@ -113,74 +113,66 @@ async function bootAppShell(user) {
   document.getElementById('auth-screen').classList.add('hidden');
   document.getElementById('app-shell').classList.remove('hidden');
   document.getElementById('topbar-user-name').textContent = user.nama_lengkap;
-  document.getElementById('topbar-user-role').textContent = `${user.role} (${user.scope_klaster_tim || 'ALL'})`;
+  const rLbl = ROLE_LABELS[user.role] || user.role;
+  const uLbl = UNIT_LABELS[user.unit_tim] || user.unit_tim;
+  document.getElementById('topbar-user-role').textContent = rLbl + ' · ' + uLbl;
 
-  // 1. Muat Registry Tahun & Konfigurasi Puskesmas
   const reg = await apiClient.getRegistry();
-  let csvVer = APP_CONFIG.DEFAULT_CSV_VERSION;
   let activeYear = String(new Date().getFullYear());
+  let csvVer = APP_CONFIG.DEFAULT_CSV_VERSION;
 
   if (reg.ok) {
     const cfgMap = {};
-    (reg.config || []).forEach(c => { cfgMap[c.config_key] = c.nilai; });
+    (reg.config || []).forEach(function (c) { cfgMap[c.config_key] = c.nilai; });
     const years = reg.years || [];
-    const activeRec = years.find(y => y.status_tahun === 'ACTIVE') || years[years.length - 1] || null;
+    const activeRec = years.find(function (y) { return y.status_tahun === 'ACTIVE'; }) || years[years.length - 1] || null;
     activeYear = activeRec ? String(activeRec.tahun) : activeYear;
-    csvVer = activeRec?.csv_version || csvVer;
+    csvVer = (activeRec && activeRec.csv_version) || csvVer;
 
     store.set({
-      years,
+      years: years,
       configMap: cfgMap,
       usersDirectory: reg.users || [],
-      activeYear,
+      activeYear: activeYear,
       activeYearRecord: activeRec
     });
-
     if (cfgMap.NAMA_PUSKESMAS) {
       document.getElementById('topbar-puskesmas-name').textContent = cfgMap.NAMA_PUSKESMAS;
     }
-    populateTopbarSelectors(years);
+    populateSelectors(years);
     updateReadOnlyUI();
   } else {
-    showToast(reg.error || 'Gagal memuat registry tahun.', 'err');
-    populateTopbarSelectors([]);
+    showToast(reg.error || 'Gagal memuat registry.', 'err');
+    populateSelectors([]);
   }
 
-  // 2. Muat 6 CSV Referensi & Single Snapshot Tahun Aktif secara paralel (super cepat)
   await Promise.all([
     loadAllReferenceCSVs(csvVer),
-    snapshotCache.load(activeYear, false)
+    syncEngine.loadYear(activeYear, true)
   ]);
 
-  // 3. Render Navigasi RBAC & Jalankan Router
+  syncEngine.startAutoSync();
   renderSidebarNav();
   if (!window.location.hash) window.location.hash = '#/dashboard';
   await navigateCurrentHash();
 }
 
-function populateTopbarSelectors(years) {
-  const yearSel = document.getElementById('select-year');
+function populateSelectors(years) {
   const activeY = store.get('activeYear');
-  yearSel.innerHTML = (years.length ? years : [{ tahun: activeY, status_tahun: 'ACTIVE' }])
-    .map(y => `<option value="${y.tahun}" ${String(y.tahun) === activeY ? 'selected' : ''}>${y.tahun} (${y.status_tahun})</option>`)
-    .join('');
+  document.getElementById('select-year').innerHTML = (years.length ? years : [{ tahun: activeY, status_tahun: 'ACTIVE' }])
+    .map(function (y) {
+      return '<option value="' + y.tahun + '"' + (String(y.tahun) === activeY ? ' selected' : '') + '>' + y.tahun + ' (' + y.status_tahun + ')</option>';
+    }).join('');
 
-  const perSel = document.getElementById('select-period');
   const activeP = store.get('activePeriod');
-  perSel.innerHTML = APP_CONFIG.PERIOD_OPTIONS
-    .map(p => `<option value="${p.code}" ${p.code === activeP ? 'selected' : ''}>${p.label}</option>`)
-    .join('');
+  document.getElementById('select-period').innerHTML = APP_CONFIG.PERIOD_OPTIONS
+    .map(function (p) {
+      return '<option value="' + p.code + '"' + (p.code === activeP ? ' selected' : '') + '>' + p.label + '</option>';
+    }).join('');
 }
 
 function updateReadOnlyUI() {
   const ro = store.isReadOnlyYear();
-  document.getElementById('topbar')?.classList.toggle('is-readonly', ro);
-  document.getElementById('readonly-banner')?.classList.toggle('hidden', !ro);
-}
-
-export function closeModal() {
-  const root = document.getElementById('modal-root');
-  if (!root) return;
-  root.classList.add('hidden');
-  root.innerHTML = '';
+  document.getElementById('topbar').classList.toggle('is-readonly', ro);
+  document.getElementById('readonly-banner').classList.toggle('hidden', !ro);
 }
