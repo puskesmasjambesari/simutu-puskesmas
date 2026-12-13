@@ -1,11 +1,7 @@
 :root {
-  /* Palet Utama Profesional Puskesmas */
   --brand-navy: #0f3d56;
   --brand-tosca: #0d6e6e;
   --brand-gold: #d97706;
-  --brand-gold-soft: #fef3c7;
-
-  /* Netral & Permukaan */
   --bg-app: #f1f5f9;
   --bg-surface: #ffffff;
   --bg-muted: #f8fafc;
@@ -14,22 +10,19 @@
   --text-main: #0f172a;
   --text-muted: #475569;
 
-  /* Status & Semantik */
   --ok-bg: #dcfce7;      --ok-fg: #166534;
   --warn-bg: #fef3c7;    --warn-fg: #92400e;
   --danger-bg: #fee2e2;  --danger-fg: #991b1b;
   --info-bg: #dbeafe;    --info-fg: #1e40af;
 
-  /* Badge Indikator Konsisten (UI & Cetak Laporan) */
   --badge-inm-bg: #dbeafe;   --badge-inm-fg: #1e3a8a;
   --badge-impp-bg: #dcfce7;  --badge-impp-fg: #14532d;
   --badge-impel-bg: #fef3c7; --badge-impel-fg: #78350f;
   --badge-skp-bg: #ede9fe;   --badge-skp-fg: #5b21b6;
   --badge-ppi-bg: #ccfbf1;   --badge-ppi-fg: #115e59;
 
-  /* Dimensi & Hierarki Z-Index Anti-Tertutup */
   --topbar-h: 58px;
-  --sidebar-w: 252px;
+  --sidebar-w: 262px;
   --z-sticky-thead: 10;
   --z-actionbar: 20;
   --z-sidebar: 30;
@@ -38,7 +31,6 @@
   --z-modal: 60;
   --z-toast: 70;
 
-  /* Tipografi */
   --font-ui: 'Calibri', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --radius-sm: 6px;
   --radius-md: 10px;
@@ -48,13 +40,9 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body {
-  margin: 0;
-  padding: 0;
-  height: 100%;
-  font-family: var(--font-ui);
-  font-size: 14.5px;
-  color: var(--text-main);
-  background: var(--bg-app);
+  margin: 0; padding: 0; height: 100%;
+  font-family: var(--font-ui); font-size: 14.5px;
+  color: var(--text-main); background: var(--bg-app);
   -webkit-font-smoothing: antialiased;
 }
 .hidden { display: none !important; }
