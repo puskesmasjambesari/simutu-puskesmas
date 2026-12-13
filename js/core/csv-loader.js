@@ -17,52 +17,34 @@ export function parseCSV(text) {
   let row = [];
   let field = '';
   let inQuotes = false;
+  const clean = String(text || '').replace(/^\uFEFF/, '');
 
-  const cleanText = String(text || '').replace(/^\uFEFF/, '');
-  for (let i = 0; i < cleanText.length; i++) {
-    const ch = cleanText[i];
-    const next = cleanText[i + 1];
-
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i];
+    const next = clean[i + 1];
     if (inQuotes) {
-      if (ch === '"' && next === '"') {
-        field += '"';
-        i++;
-      } else if (ch === '"') {
-        inQuotes = false;
-      } else {
-        field += ch;
-      }
+      if (ch === '"' && next === '"') { field += '"'; i++; }
+      else if (ch === '"') { inQuotes = false; }
+      else { field += ch; }
     } else if (ch === '"') {
       inQuotes = true;
     } else if (ch === ',') {
-      row.push(field.trim());
-      field = '';
+      row.push(field.trim()); field = '';
     } else if (ch === '\r' && next === '\n') {
-      row.push(field.trim());
-      rows.push(row);
-      row = [];
-      field = '';
-      i++;
+      row.push(field.trim()); rows.push(row); row = []; field = ''; i++;
     } else if (ch === '\n') {
-      row.push(field.trim());
-      rows.push(row);
-      row = [];
-      field = '';
+      row.push(field.trim()); rows.push(row); row = []; field = '';
     } else {
       field += ch;
     }
   }
-  if (field.length || row.length) {
-    row.push(field.trim());
-    rows.push(row);
-  }
-
-  const nonEmpty = rows.filter(r => r.some(cell => cell !== ''));
+  if (field.length || row.length) { row.push(field.trim()); rows.push(row); }
+  const nonEmpty = rows.filter(function (r) { return r.some(function (c) { return c !== ''; }); });
   if (nonEmpty.length < 2) return [];
   const headers = nonEmpty[0];
-  return nonEmpty.slice(1).map(r => {
+  return nonEmpty.slice(1).map(function (r) {
     const obj = {};
-    headers.forEach((h, idx) => { obj[h] = r[idx] !== undefined ? r[idx] : ''; });
+    headers.forEach(function (h, idx) { obj[h] = r[idx] !== undefined ? r[idx] : ''; });
     return obj;
   });
 }
@@ -73,11 +55,10 @@ export async function loadAllReferenceCSVs(version = APP_CONFIG.DEFAULT_CSV_VERS
     store.set({ csvVersion: version, csvData: cached });
     return cached;
   }
-
   const entries = await Promise.all(
-    Object.entries(CSV_FILES).map(async ([key, filename]) => {
+    Object.entries(CSV_FILES).map(async function ([key, filename]) {
       try {
-        const res = await fetch(`${APP_CONFIG.DATA_BASE_PATH}/${version}/${filename}`);
+        const res = await fetch(APP_CONFIG.DATA_BASE_PATH + '/' + version + '/' + filename);
         if (!res.ok) return [key, []];
         return [key, parseCSV(await res.text())];
       } catch (_) {
@@ -85,7 +66,6 @@ export async function loadAllReferenceCSVs(version = APP_CONFIG.DEFAULT_CSV_VERS
       }
     })
   );
-
   const bundle = Object.fromEntries(entries);
   memCache.set(version, bundle);
   store.set({ csvVersion: version, csvData: bundle });
