@@ -3,30 +3,28 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SIMUTU Puskesmas — Sistem Manajemen Mutu &amp; Akreditasi Terpadu</title>
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <title>SIMUTU UPTD Puskesmas Jambesari — v3.0</title>
+  <link rel="icon" type="image/jpeg" href="./assets/Lambang_Bondowoso.jpg" />
   <link rel="stylesheet" href="./css/tokens.css" />
   <link rel="stylesheet" href="./css/layout.css" />
   <link rel="stylesheet" href="./css/components.css" />
-  <link rel="stylesheet" href="./css/report-studio.css" />
-  <link rel="stylesheet" href="./css/print.css" />
 </head>
 <body>
-  <!-- ==================== LAYAR LOGIN & PELAPORAN ANONIM ==================== -->
+  <!-- LAYAR LOGIN -->
   <div id="auth-screen" class="auth-screen">
     <div class="auth-card">
       <div class="auth-brand">
-        <div class="auth-logo">SM</div>
+        <img src="./assets/Lambang_Bondowoso.jpg" alt="Lambang Bondowoso" class="auth-logo-img" />
         <div>
           <h1>SIMUTU Puskesmas</h1>
-          <p>Sistem Mutu Terpadu, ILP, ICRA, KP, PPI &amp; Akreditasi</p>
+          <p>UPTD Puskesmas Jambesari · Kab. Bondowoso</p>
         </div>
       </div>
 
       <form id="login-form" class="form-stack" autocomplete="off">
         <div class="form-group">
-          <label for="login-nip">NIP / ID Pengguna</label>
-          <input id="login-nip" name="nip" type="text" required placeholder="Contoh: ketuamutu" />
+          <label for="login-nip">NIP / Username</label>
+          <input id="login-nip" name="nip" type="text" required placeholder="Contoh: admin / ketuamutu / timkp / timppi" />
         </div>
         <div class="form-group">
           <label for="login-pin">PIN Akses</label>
@@ -38,16 +36,16 @@
     </div>
   </div>
 
-  <!-- ==================== APP SHELL UTAMA (SETELAH LOGIN) ==================== -->
+  <!-- APP SHELL UTAMA -->
   <div id="app-shell" class="app-shell hidden">
     <header id="topbar" class="topbar">
       <div class="topbar-left">
-        <button id="btn-toggle-sidebar" class="icon-btn" type="button" title="Lipat / Buka Menu Samping" aria-label="Buka Menu">☰</button>
+        <button id="btn-toggle-sidebar" class="icon-btn" type="button" title="Lipat / Buka Menu Samping">☰</button>
         <div class="brand-inline">
-          <span class="brand-dot"></span>
-          <strong id="topbar-puskesmas-name">SIMUTU PUSKESMAS</strong>
+          <img src="./assets/Lambang_Bondowoso.jpg" alt="Logo" class="topbar-logo" />
+          <strong id="topbar-puskesmas-name">UPTD PUSKESMAS JAMBESARI</strong>
         </div>
-        <span id="readonly-banner" class="badge badge-dark hidden">MODE ARSIP (BACA SAJA)</span>
+        <span id="readonly-banner" class="badge badge-dark hidden">ARSIP (BACA SAJA)</span>
       </div>
 
       <div class="topbar-controls">
@@ -59,10 +57,8 @@
           <span>Periode</span>
           <select id="select-period" class="select-compact"></select>
         </label>
-        <button id="btn-quick-report" type="button" class="btn btn-accent btn-sm">
-          🖨️ Generator Laporan TW/Tahunan
-        </button>
-        <span id="sync-indicator" class="sync-pill sync-ok" title="Status koneksi & cache">● Online</span>
+        <button id="btn-quick-report" type="button" class="btn btn-accent btn-sm">🖨️ Report Studio</button>
+        <button id="btn-manual-sync" type="button" class="sync-pill sync-ok" title="Klik untuk cek sinkronisasi Spreadsheet sekarang">● Tersinkron</button>
         <div class="user-chip">
           <div class="user-meta">
             <strong id="topbar-user-name">-</strong>
@@ -73,7 +69,7 @@
       </div>
     </header>
 
-    <div class="app-body">
+    <div id="app-body" class="app-body">
       <aside id="sidebar" class="sidebar">
         <nav id="sidebar-nav" class="sidebar-nav" aria-label="Navigasi Modul Mutu"></nav>
       </aside>
@@ -81,7 +77,7 @@
     </div>
   </div>
 
-  <!-- Host Modal, Slide-Over Drawer & Toast -->
+  <!-- Host Modal, Drawer & Toast -->
   <div id="modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true"></div>
   <div id="drawer-root" class="drawer-backdrop hidden" role="dialog" aria-modal="true"></div>
   <div id="toast-root" class="toast-container" aria-live="polite"></div>
